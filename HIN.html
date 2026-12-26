@@ -999,7 +999,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   var ANIMALS = {
     hedgehog: { r: 11, spd: [46, 70] }, duck: { r: 11, spd: [34, 52] }, lizard: { r: 8, spd: [60, 90] }, snake: { r: 9, spd: [50, 80] },
     frog: { r: 9, spd: [45, 70] }, croc: { r: 24, spd: [26, 40] }, reindeer: { r: 15, spd: [55, 85] }, bear: { r: 21, spd: [28, 44] },
-    bat: { r: 8, spd: [70, 110] }, spider: { r: 9, spd: [40, 70] }, cat: { r: 14, spd: [45, 75] }
+    bat: { r: 8, spd: [70, 110] }, spider: { r: 9, spd: [40, 70] }, cat: { r: 15.4, spd: [45, 75] }
   };
   var ANIM_OF = { meadow: ['hedgehog', 'duck'], forest: ['hedgehog', 'duck'], city: ['hedgehog', 'duck'], beach: ['duck', 'lizard'], jungle: ['frog', 'snake'],
     desert: ['lizard', 'snake'], swamp: ['frog', 'croc'], snow: ['reindeer', 'bear'], cave: ['bat', 'spider'], volcano: ['lizard', 'snake'] };
@@ -2460,7 +2460,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
 
   /* ---------- overlays ---------- */
-  var VERSION = 'Version 150';
+  var VERSION = 'Version 158';
   function setOverlay(html) {
     overlay.innerHTML = html + '<div class="ver corner">' + VERSION + '</div>';
     overlay.hidden = false;
@@ -2896,11 +2896,11 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
       ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(14.4, -4.6, 0.8, 0, 6.2832); ctx.arc(14.4, 4.6, 0.8, 0, 6.2832); ctx.fill();
       ctx.fillStyle = '#e8f0d0'; for (i = 0; i < 5; i++) { ctx.fillRect(17 + i * 2, -3.2, 0.9, 1.4); ctx.fillRect(17 + i * 2, 1.8, 0.9, 1.4); }
     } else if (k === 'cat') {
-      ctx.save(); ctx.scale(1.4, 1.4);
+      ctx.save(); ctx.scale(1.54, 1.54);
       var CC = [['#e08a3c', '#a8571d'], ['#8a929c', '#555c66'], ['#2e2e34', '#18181b'], ['#f0eadf', '#b9b1a3']][EXTRA.wilf ? 3 : Math.floor(o.seed) % 4], sw = o.swatT !== undefined && G.time - o.swatT < 0.3, tl = Math.sin(t * 5 + o.seed) * 4;
       ctx.strokeStyle = CC[1]; ctx.lineWidth = 3.2; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-8, 0); ctx.quadraticCurveTo(-15, tl, -19, tl * 1.6 - 3); ctx.stroke();
       ctx.fillStyle = CC[0]; ctx.beginPath(); ctx.ellipse(-2, 0, 9.5, 5.6, 0, 0, 6.2832); ctx.fill();
-      ctx.strokeStyle = CC[1]; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(-6, -4); ctx.lineTo(-5, 4); ctx.moveTo(-1, -4.5); ctx.lineTo(0, 4.5); ctx.stroke();
+      if (!EXTRA.wilf) { ctx.strokeStyle = CC[1]; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(-6, -4); ctx.lineTo(-5, 4); ctx.moveTo(-1, -4.5); ctx.lineTo(0, 4.5); ctx.stroke(); }
       ctx.fillStyle = CC[0]; ctx.beginPath(); ctx.arc(8, 0, 4.8, 0, 6.2832); ctx.fill();
       ctx.beginPath(); ctx.moveTo(8, -3.2); ctx.lineTo(6.4, -7); ctx.lineTo(10.4, -4.4); ctx.moveTo(8, 3.2); ctx.lineTo(6.4, 7); ctx.lineTo(10.4, 4.4); ctx.fill();
       ctx.fillStyle = '#d8e65a'; ctx.beginPath(); ctx.arc(10.2, -1.9, 1, 0, 6.2832); ctx.arc(10.2, 1.9, 1, 0, 6.2832); ctx.fill();
@@ -2910,7 +2910,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
         if (wi.complete && wi.naturalWidth) {
           ctx.save(); ctx.translate(8.5, 0);
           if (wm) { ctx.rotate(-Math.atan2(wm.b, wm.a)); if (wm.a * wm.d - wm.b * wm.c < 0) ctx.scale(1, -1); }
-          ctx.drawImage(wi, -7.5075, -6.237, 15.015, 12.474); ctx.restore();
+          ctx.drawImage(wi, -8.25825, -6.8607, 16.5165, 13.7214); ctx.restore();
         }
       }
       ctx.restore();
@@ -3469,6 +3469,41 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   }
 
   function iconWrap(x, y, fn) { if (UI.icon === 1) { fn(); return; } ctx.save(); ctx.translate(x, y); ctx.scale(UI.icon, UI.icon); ctx.translate(-x, -y); fn(); ctx.restore(); }
+  /* a circular cutout for each ball seat, drawn into the rim behind the start circle */
+  function drawSeatSlots() {
+    var n = MP.on ? Math.max(1, MP.n | 0) : 1, j, p, r = R + 2.5;
+    if (!G.L || !G.L.tee) return;
+    for (j = 0; j < n; j++) {
+      p = startPos(j); if (!seen(p.x, p.y, 20)) continue;
+      ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.arc(p.x, p.y, r + 1.5, 0, 6.2832); ctx.fill();
+      ctx.fillStyle = '#2a1d12'; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 6.2832); ctx.fill();
+      ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.arc(p.x, p.y + 1, r - 1.2, 0, 6.2832); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(p.x, p.y, r + 0.8, 0.15, Math.PI - 0.15); ctx.stroke();
+      ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.beginPath(); ctx.arc(p.x, p.y, r + 0.8, Math.PI + 0.15, 6.2832 - 0.15); ctx.stroke();
+    }
+  }
+  /* balls that are not placed yet wait at the left edge of the screen, in turn order */
+  function drawWaiting(t) {
+    var list = [], j, k, r = cv.getBoundingClientRect(), sc = cv.width / Math.max(1, r.width), rad = 11 * sc, gap = 9 * sc, x = 28 * sc, y = 28 * sc, c, g;
+    if (!G.L || G.intro || G.state === 'menu') return;
+    if (MP.on && MP.started && MP.M && MP.M.placed) {
+      for (j = 0; j < MP.n; j++) if (MP.M.placed[j] === false && !MP.M.holed[j] && !MP.out[j] && PL[j] && !PL[j].sunk) list.push(j);
+    } else if (!MP.on && G.state === 'place') list.push(0);
+    for (k = 0; k < list.length; k++) {
+      j = list[k]; c = BALLCOL[j % 4] || BALLCOL[0];
+      g = ctx.createRadialGradient(x - rad * 0.3, y + k * (2 * rad + gap) - rad * 0.3, rad * 0.1, x, y + k * (2 * rad + gap), rad);
+      g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, c[0]); g.addColorStop(1, c[1]);
+      ctx.save(); ctx.translate(0, y + k * (2 * rad + gap) - y);
+      ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.arc(x + 1.5 * sc, y + 2.5 * sc, rad + 2 * sc, 0, 6.2832); ctx.fill();
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, rad, 0, 6.2832); ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 1.5 * sc; ctx.stroke();
+      if ((MP.on ? MP.turn === j : true) && G.state === 'place') {
+        ctx.strokeStyle = 'rgba(255,226,122,' + (0.65 + 0.3 * Math.sin(t * 5)) + ')'; ctx.lineWidth = 3 * sc;
+        ctx.beginPath(); ctx.arc(x, y, rad + 5 * sc + Math.sin(t * 5) * sc, 0, 6.2832); ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
   function drawBall(t) {
     var b = G.ball;
     if (b.hidden) return;
@@ -3586,14 +3621,14 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 
   /* every ball waits on its own seat on the back rim of the start circle, away from the way out, until its owner places it */
   function startPos(i) {
-    var T = G.L.tee, cx = T.x + T.w / 2, cy = T.y + T.h / 2, n = MP.on ? Math.max(1, MP.n | 0) : 1, back = (isFinite(T.open) ? T.open : 0) + Math.PI, W = G.L.gw * CS, H = G.L.gh * CS;
-    /* a tight row along the back of the circle, hugging its outside edge (on the rim), whatever is there */
-    var rho = T.r + R + 3, step = (2 * R + 4) / rho, a = back + (i - (n - 1) / 2) * step, x = cx + Math.cos(a) * rho, y = cy + Math.sin(a) * rho;
-    return { x: clamp(x, R + 1, W - R - 1), y: clamp(y, R + 1, H - R - 1) };
+    /* waiting balls are not on the course at all: they are shown at the edge of the screen until placed, so they park at the centre of the start circle */
+    var T = G.L.tee;
+    return { x: T.x + T.w / 2, y: T.y + T.h / 2 };
   }
   /* a waiting ball is completely inert: pinned to its seat until its owner places it */
   function pinSeats() {
-    var M = MP.M, j, p, s;
+    var M = MP.M, j, p, s, sq;
+    if (G.state === 'place' && G.ball && !G.ball.hidden && !G.air && !(G.intro && false)) { sq = startPos(MP.on && MP.started ? MP.turn : 0); G.ball.x = sq.x; G.ball.y = sq.y; G.ball.vx = 0; G.ball.vy = 0; G.safe = { x: sq.x, y: sq.y }; }
     if (!MP.on || !MP.started || !M || !M.placed || !PL) return;
     for (j = 0; j < PL.length; j++) {
       p = PL[j]; if (!p || M.placed[j] !== false || M.holed[j] || MP.out[j] || p.sunk || p.hid) continue;
@@ -3606,7 +3641,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   function seatTaken(x, y, me) {
     var j;
     if (!MP.on || !MP.M) return false;
-    for (j = 0; j < MP.n; j++) if (j !== me && PL[j] && !PL[j].hid && !PL[j].sunk && !MP.out[j] && !MP.M.holed[j] && Math.hypot(PL[j].x - x, PL[j].y - y) < 2 * R + 2) return true;
+    for (j = 0; j < MP.n; j++) if (j !== me && PL[j] && MP.M.placed && MP.M.placed[j] !== false && !PL[j].hid && !PL[j].sunk && !MP.out[j] && !MP.M.holed[j] && Math.hypot(PL[j].x - x, PL[j].y - y) < 2 * R + 2) return true;
     return false;
   }
   function courseSum(L) {
@@ -4327,6 +4362,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     var p = PL[i], M = MP.M, k, o, wasMine = (MP.turn === MP.me && MP.on);
     if (MP.host) MP.me = isBot(i) ? i : 0;
     G.turnStamp = G.time; G.zapPend = false; G.zapWait = false; MP.pendTurn = null; MP.turn = i; MP.snapT = 0; snapTarget = null; MP.tIdle = 0; MP.lastSec = -1;
+    if (M.placed && M.placed[i] === false) { var sps = startPos(i); p.x = sps.x; p.y = sps.y; p.safe = { x: sps.x, y: sps.y }; }
     G.ball = { x: p.x, y: p.y, vx: 0, vy: 0, hidden: false }; G.snare = webBySeed(p.snare);
     G.ghost = pkW(i).g > 0; G.rave = false; G.shotFlag = false; G.strokes = M.strokes[i]; G.bank = (M.bk && M.bk[i]) | 0; G.safe = p.safe || { x: p.x, y: p.y }; G.tee = (M.tee && M.tee[i]) ? { x: M.tee[i][0], y: M.tee[i][1] } : startPos(i); G.spAim = null;
     G.pinT = 0; G.settleT = 0; G.pinned = false; G.aim = null; G.after = null; G.bird = null; G.fastFlag = false; G.stickBy = null; MP.pendDone = null; (G.L.coins || []).forEach(function (c) { c.vx = 0; c.vy = 0; }); PL.forEach(function (q) { if (q === p || !(spc() && M && M.vel)) { q.vx = q.vy = 0; } q.ghost = true; });
@@ -4863,7 +4899,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     if (!MP.on || !MP.started || !MP.M || MP.over) return;
     var j, p, gr;
     for (j = 0; j < MP.n; j++) {
-      p = PL[j]; if (j === MP.turn || !p || p.sunk || p.hid || MP.M.holed[j] || MP.out[j]) continue;
+      p = PL[j]; if (j === MP.turn || !p || p.sunk || p.hid || MP.M.holed[j] || MP.out[j] || (MP.M.placed && MP.M.placed[j] === false)) continue;
       ctx.save(); ctx.translate(p.x, p.y); ctx.scale(UI.icon, UI.icon); ctx.translate(-p.x, -p.y);
       var av = p.av, ak = 0, hh = 0, sc = 1, inLong = !p.air && G.L.terr[cellOf(G.L, p.x, p.y)] === T_LONG;
       if (inLong) ctx.globalAlpha = 0.78;
@@ -6769,7 +6805,8 @@ var QRDEC = (function () {
     var m = AC.createGain(), k, b = {};
     m.connect(AC.destination); AC.master = m;
     ['sfx', 'animal', 'amb', 'music', 'pick', 'wx'].forEach(function (n) { var g = AC.createGain(); g.connect(m); b[n] = g; });
-    AC.bus = b; applyVol(); wrapPickupBuses();
+    b.mute = AC.createGain(); b.mute.gain.value = 0;
+    AC.bus = b; applyVol(); wrapPickupBuses(); try { spDecodeAll(); } catch (e) {}
   }
   function applyVol() { if (!AC || !AC.bus) return; AC.master.gain.value = VOL.master; AC.bus.sfx.gain.value = VOL.sfx; AC.bus.animal.gain.value = VOL.animal; AC.bus.amb.gain.value = VOL.amb; AC.bus.music.gain.value = VOL.music; AC.bus.pick.gain.value = VOL.pick; AC.bus.wx.gain.value = VOL.wx; }
   var BUSOVR = null;
@@ -6781,7 +6818,7 @@ var QRDEC = (function () {
       sfx[n] = function () { var old = BUSOVR; BUSOVR = bus; try { return f.apply(this, arguments); } finally { BUSOVR = old; } }; sfx[n].wrapped = true;
     });
   }
-  function busOf(n) { makeBuses(); if (BUSOVR && (!n || n === 'sfx')) n = BUSOVR; return (AC.bus && AC.bus[n]) || AC.destination; }
+  function busOf(n) { makeBuses(); if (BUSOVR === 'mute') n = 'mute'; else if (BUSOVR && (!n || n === 'sfx')) n = BUSOVR; return (AC.bus && AC.bus[n]) || AC.destination; }
 
   var noiseBuf = null;
   function getNoise() {
@@ -7218,6 +7255,156 @@ var QRDEC = (function () {
     }
   }
 
+  /* ---------- sound profiles: saved sets of replacement sounds. "Original" is built in and can never be changed ---------- */
+  var SP = { name: 'Original', profiles: {}, buf: {}, orig: {}, loops: {}, db: null, st: null, cb: [] };
+  var SP_SAMPLES = [['duck', 4], ['cat', 7], ['thunder', 3], ['dia', 4]];
+  function spArr(p) { return p === 'duck' ? DUCKBUF : p === 'cat' ? CATBUF : p === 'thunder' ? THBUF : DABUF; }
+  function b64enc(ab) { var u = new Uint8Array(ab), s = '', i; for (i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); }
+  function b64dec(s) { var bin = atob(s), u = new Uint8Array(bin.length), i; for (i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; }
+  function spDB(cb) {
+    if (SP.db) { cb(SP.db); return; }
+    try {
+      var r = indexedDB.open('hin_sounds', 1);
+      r.onupgradeneeded = function () { try { r.result.createObjectStore('profiles', { keyPath: 'name' }); } catch (e) {} };
+      r.onsuccess = function () { SP.db = r.result; cb(SP.db); };
+      r.onerror = function () { cb(null); };
+    } catch (e) { cb(null); }
+  }
+  function spSave(name) { var p = SP.profiles[name]; if (!p) return; spDB(function (db) { if (!db) return; try { db.transaction('profiles', 'readwrite').objectStore('profiles').put(p); } catch (e) {} }); }
+  function spRemove(name) { spDB(function (db) { if (!db) return; try { db.transaction('profiles', 'readwrite').objectStore('profiles').delete(name); } catch (e) {} }); }
+  function spFire() { SP.cb.forEach(function (f) { try { f(); } catch (e) {} }); }
+  function spList() { return ['Original'].concat(Object.keys(SP.profiles).sort()); }
+  function spClean(n) { return String(n || '').replace(/[<>&"'\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 30); }
+  function spUniq(n) { var base = n || 'Profile', k = 2, c = base; while (c === 'Original' || SP.profiles[c]) c = base + ' ' + (k++); return c; }
+  function spCreate(name) {
+    var n = spClean(name); if (!n || n === 'Original' || SP.profiles[n]) return null;
+    SP.profiles[n] = { name: n, sounds: {} }; spSave(n); spFire(); return n;
+  }
+  function spDelete(name) { if (!SP.profiles[name]) return; delete SP.profiles[name]; spRemove(name); if (SP.name === name) spSelect('Original'); else spFire(); }
+  function spSelect(name) {
+    if (name !== 'Original' && !SP.profiles[name]) name = 'Original';
+    SP.name = name; try { localStorage.setItem('hin_sprofile', name); } catch (e) {}
+    spDecodeAll(); spFire();
+  }
+  function spDecode(ab, cb) { try { AC.decodeAudioData(ab.slice(0), function (b) { cb(b); }, function () { cb(null); }); } catch (e) { cb(null); } }
+  function spDecodeAll() {
+    var p = SP.profiles[SP.name], keys, n;
+    SP.buf = {}; spLoopSet('bed.', null); spLoopSet('music.', null);
+    if (!AC || !p) { spSamples(); return; }
+    keys = Object.keys(p.sounds); n = keys.length; if (!n) { spSamples(); return; }
+    keys.forEach(function (k) { spDecode(p.sounds[k], function (b) { if (b) SP.buf[k] = b; if (--n === 0) spSamples(); }); });
+  }
+  /* the recorded duck, cat, thunder and diamond samples are swapped inside their own buffer lists once those have loaded */
+  function spSamples() {
+    var tries = 0;
+    if (!AC) return;
+    try { duckLoad(); catLoad(); thLoad(); diaAmbLoad(); } catch (e) {}
+    clearInterval(SP.st);
+    function pass() {
+      var done = true;
+      SP_SAMPLES.forEach(function (a) { var arr = spArr(a[0]), i, key; for (i = 0; i < a[1]; i++) { key = a[0] + '.' + (i + 1); if (!arr[i]) { done = false; continue; } if (SP.orig[key] === undefined) SP.orig[key] = arr[i]; arr[i] = SP.buf[key] || SP.orig[key]; } });
+      return done;
+    }
+    if (pass()) return;
+    SP.st = setInterval(function () { if (pass() || ++tries > 40) clearInterval(SP.st); }, 250);
+  }
+  function spBuf(key) { return SP.buf[key] || null; }
+  function spOrigBuf(key) { return SP.orig[key] || null; }
+  function spPlay(b, g, bus) { if (!b || !AC) return; try { var s = AC.createBufferSource(), gn = AC.createGain(); s.buffer = b; gn.gain.value = g; s.connect(gn); gn.connect(busOf(bus)); s.start(); } catch (e) {} }
+  function spLoopSet(prefix, key, bus, gain) {
+    Object.keys(SP.loops).forEach(function (k) {
+      if (k.indexOf(prefix) === 0 && k !== key) { var l = SP.loops[k]; try { l.g.gain.setTargetAtTime(0, AC.currentTime, 0.1); l.src.stop(AC.currentTime + 0.6); } catch (e) {} delete SP.loops[k]; }
+    });
+    if (!key || !AC || SP.loops[key] || !SP.buf[key]) return;
+    try { var src = AC.createBufferSource(), g = AC.createGain(); src.buffer = SP.buf[key]; src.loop = true; g.gain.value = gain; src.connect(g); g.connect(busOf(bus)); src.start(); SP.loops[key] = { src: src, g: g }; } catch (e) {}
+  }
+  function spWav(buf) {
+    var n = buf.length, ch = buf.numberOfChannels, sr = buf.sampleRate, out = new ArrayBuffer(44 + n * 2), v = new DataView(out), i, c, s, d = new Float32Array(n);
+    for (c = 0; c < ch; c++) { var cd = buf.getChannelData(c); for (i = 0; i < n; i++) d[i] += cd[i] / ch; }
+    function w(o, t) { for (var j = 0; j < t.length; j++) v.setUint8(o + j, t.charCodeAt(j)); }
+    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+    for (i = 0; i < n; i++) { s = Math.max(-1, Math.min(1, d[i])); v.setInt16(44 + i * 2, s < 0 ? s * 32768 : s * 32767, true); }
+    return out;
+  }
+  function spSet(key, wav, cb) {
+    var p = SP.profiles[SP.name];
+    if (!p) { if (cb) cb(false); return; }
+    p.sounds[key] = wav; spSave(SP.name);
+    spDecode(wav, function (b) { if (b) SP.buf[key] = b; spSamples(); spFire(); if (cb) cb(!!b); });
+  }
+  function spClear(key) { var p = SP.profiles[SP.name]; if (!p) return; delete p.sounds[key]; delete SP.buf[key]; spSave(SP.name); spSamples(); spFire(); }
+  function spHas(key) { var p = SP.profiles[SP.name]; return !!(p && p.sounds[key]); }
+  function spExport(name) {
+    var p = SP.profiles[name], o = { hinSoundProfile: 1, name: name, sounds: {} };
+    if (!p) return null;
+    Object.keys(p.sounds).forEach(function (k) { o.sounds[k] = b64enc(p.sounds[k]); });
+    return JSON.stringify(o);
+  }
+  function spImport(text) {
+    var o, nm, p;
+    try { o = JSON.parse(text); } catch (e) { return null; }
+    if (!o || !o.hinSoundProfile || !o.sounds) return null;
+    nm = spUniq(spClean(o.name) || 'Imported'); p = { name: nm, sounds: {} };
+    try { Object.keys(o.sounds).forEach(function (k) { p.sounds[k] = b64dec(o.sounds[k]); }); } catch (e) { return null; }
+    SP.profiles[nm] = p; spSave(nm); spFire(); return nm;
+  }
+  function spInit() {
+    var saved = null;
+    try { saved = localStorage.getItem('hin_sprofile'); } catch (e) {}
+    spDB(function (db) {
+      function done() { spSelect(saved && SP.profiles[saved] ? saved : 'Original'); }
+      if (!db) { done(); return; }
+      try { db.transaction('profiles').objectStore('profiles').openCursor().onsuccess = function (e) { var c = e.target.result; if (c) { SP.profiles[c.value.name] = c.value; c.continue(); } else done(); }; } catch (e) { done(); }
+    });
+    /* the effects, voices and ambient calls play the replacement when the profile has one, and the built-in version is silenced */
+    var pmap = { pick: 'pick', zap: 'pick', jet: 'pick', bell: 'pick', ufo: 'pick', alien: 'pick', diaBuild: 'pick', diaStrike: 'pick', thunder: 'wx' };
+    Object.keys(sfx).forEach(function (n) {
+      var f = sfxRaw[n] || sfx[n], bus = pmap[n] || 'sfx', w;
+      if (typeof f !== 'function') return;
+      w = function () { var b = SP.name !== 'Original' && AC && soundOn ? spBuf('sfx.' + n) : null, old; if (!b) return f.apply(this, arguments); old = BUSOVR; BUSOVR = 'mute'; try { f.apply(this, arguments); } finally { BUSOVR = old; } spPlay(b, 1, bus); };
+      if (sfxRaw[n]) sfxRaw[n] = w; else sfx[n] = w;
+    });
+    Object.keys(VOICES).forEach(function (x) {
+      var f = VOICES[x]; if (typeof f !== 'function' || x === 'duck' || x === 'cat' || x === 'cat2') return;
+      VOICES[x] = function (v) { var b = AC && soundOn ? spBuf('voice.' + x) : null; if (!b) return f.apply(this, arguments); spPlay(b, 0.8 * clamp(v == null ? 1 : v, 0.2, 1), 'animal'); };
+    });
+    Object.keys(CALLS).forEach(function (x) {
+      var f = CALLS[x]; if (typeof f !== 'function') return;
+      CALLS[x] = function () { var b = AC && soundOn ? spBuf('call.' + x) : null; if (!b) return f.apply(this, arguments); spPlay(b, 0.6, 'amb'); };
+    });
+    var uaRaw = updateAmbience;
+    updateAmbience = function (dt) {
+      var id = G.L && G.L.bio ? G.L.bio.id : 'meadow', b = AC && soundOn && G.state !== 'menu' ? spBuf('bed.' + id) : null;
+      uaRaw(dt);
+      if (b) { try { AMB.gain.gain.setTargetAtTime(0, AC.currentTime, 0.05); AMB.lg.gain.setTargetAtTime(0, AC.currentTime, 0.05); } catch (e) {} spLoopSet('bed.', 'bed.' + id, 'amb', 0.9); }
+      else spLoopSet('bed.', null);
+    };
+    var mtRaw = musicTick;
+    musicTick = function () {
+      var b = AC && soundOn ? spBuf('music.' + MSTYLE) : null;
+      if (b) { try { if (MUS.inp) MUS.inp.gain.setTargetAtTime(0, AC.currentTime, 0.05); } catch (e) {} UP.next = 0; MUS.next = 0; spLoopSet('music.', 'music.' + MSTYLE, 'music', 1); return; }
+      spLoopSet('music.', null); mtRaw();
+    };
+  }
+  function spRowHTML(p) {
+    return '<div style="grid-column:1/-1;display:grid;gap:6px"><label for="' + p + 'Sel" style="font-weight:700">Sound profile</label><div style="display:flex;gap:6px"><select id="' + p + 'Sel" style="flex:1;min-width:0"></select><button class="btn secondary" type="button" id="' + p + 'Imp">Import</button></div><input id="' + p + 'File" type="file" accept=".json,application/json" hidden><small id="' + p + 'Msg">Profiles are made in the Sound Lab.</small></div>';
+  }
+  function spWire(p) {
+    var sel = document.getElementById(p + 'Sel'), msg = document.getElementById(p + 'Msg'), file = document.getElementById(p + 'File');
+    if (!sel) return;
+    function fill() { var h = ''; spList().forEach(function (n) { h += '<option value="' + n + '"' + (n === SP.name ? ' selected' : '') + '>' + n + '</option>'; }); sel.innerHTML = h; }
+    fill(); SP.cb.push(fill);
+    sel.addEventListener('change', function () { ensureAudio(); spSelect(sel.value); msg.textContent = sel.value === 'Original' ? 'Using the original sounds.' : 'Using the "' + sel.value + '" sound profile.'; });
+    document.getElementById(p + 'Imp').addEventListener('click', function () { file.click(); });
+    file.addEventListener('change', function () {
+      var f = file.files && file.files[0], r;
+      if (!f) return; r = new FileReader();
+      r.onload = function () { var n = spImport(String(r.result)); if (n) { ensureAudio(); spSelect(n); msg.textContent = 'Imported "' + n + '".'; } else msg.textContent = 'That is not a sound profile file.'; file.value = ''; };
+      r.readAsText(f);
+    });
+  }
+  window.__sp = { SP: SP, list: spList, create: spCreate, del: spDelete, select: spSelect, set: spSet, clear: spClear, has: spHas, exportP: spExport, importP: spImport, wav: spWav, orig: spOrigBuf, decode: spDecode, samples: spSamples };
+
   /* ---------- settings panel ---------- */
   (function () {
     var panel = document.createElement('div'); panel.className = 'setpanel'; panel.hidden = true;
@@ -7226,7 +7413,8 @@ var QRDEC = (function () {
       return '<div class="setrow"><label for="vol_' + r[0] + '">' + r[1] + '</label><output id="out_' + r[0] + '"></output>' +
         '<input id="vol_' + r[0] + '" type="range" min="0" max="100" step="1">' + (r[2] ? '<small>' + r[2] + '</small>' : '') + '</div>';
     }).join('') + '<div class="setrow"><label>Music style</label><div class="seg" role="group" aria-label="Music style" id="mstyle" style="grid-column:1/-1">' + [['calm', 'Calm and jolly'], ['casual', 'Upbeat casual'], ['tense', 'Upbeat tense']].map(function (o) { return '<button type="button" data-ms="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div><small>Calm and jolly is the gentle ambient tune.</small></div>' +
-      '<div class="setrow"><button class="btn secondary" type="button" id="exBtn" aria-expanded="false" style="grid-column:1/-1">Extras</button><small id="exNote" role="status" style="grid-column:1/-1;font-weight:700"></small><div id="exBox" hidden style="grid-column:1/-1;display:grid;gap:8px"><div style="display:flex;gap:6px"><input id="exCode" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" placeholder="Secret code" style="flex:1;min-width:0"><button class="btn" type="button" id="exGo">Enter</button></div><small id="exMsg"></small><div id="exList" style="display:grid;gap:6px"></div></div></div>' +
+      '<div class="setrow">' + spRowHTML('ss') + '</div>' +
+      '<div class="setrow"><button class="btn secondary" type="button" id="exBtn" aria-expanded="false" style="grid-column:1/-1">Extras</button><small id="exNote" role="status" style="grid-column:1/-1;font-weight:700"></small><div id="exBox" hidden style="grid-column:1/-1;display:grid;gap:8px"><div style="display:flex;gap:6px"><input id="exCode" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" placeholder="Secret code" style="flex:1;min-width:0"><button class="btn" type="button" id="exGo">Enter</button></div><small id="exMsg"></small><div id="exList" style="display:grid;gap:6px"></div>' + spRowHTML('sx') + '</div></div>' +
       '<button class="btn" type="button" id="setDone">Done</button></div>';
     document.body.appendChild(panel);
     function msSync() { Array.prototype.forEach.call(panel.querySelectorAll('#mstyle button'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-ms') === MSTYLE)); }); }
@@ -7264,6 +7452,7 @@ var QRDEC = (function () {
       if (EXTRA_CODES[c]) { EXTRA.unlocked[c] = 1; extraSave(); $('exMsg').textContent = EXTRA_CODES[c].name + ' unlocked. Switch it on below.'; $('exCode').value = ''; exSync(); }
       else $('exMsg').textContent = 'That code is not valid.';
     }
+    spWire('ss'); spWire('sx');
     $('exGo').addEventListener('click', exTry);
     $('exCode').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); exTry(); } });
     $('exList').addEventListener('change', function (e) {
@@ -8811,7 +9000,7 @@ var QRDEC = (function () {
     }
     if (G.state === 'place') {
       var p = toWorld(e), T = G.L.tee;
-      if (Math.hypot(p.x - T.x - T.w / 2, p.y - T.y - T.h / 2) <= T.r + 12) {
+      if (Math.hypot(p.x - T.x - T.w / 2, p.y - T.y - T.h / 2) <= T.r) {
         placeBall(p);
         if (seatTaken(G.ball.x, G.ball.y, MP.on ? MP.me : -1)) { var sq = startPos(MP.on ? MP.me : 0); G.ball.x = sq.x; G.ball.y = sq.y; toast('Another ball is sitting there. Pick a clear spot.', 1.8); e.preventDefault(); return; }
         G.tee = { x: G.ball.x, y: G.ball.y };
@@ -9059,7 +9248,7 @@ var QRDEC = (function () {
     curCol = MP.on ? BALLCOL[MP.turn] : BALLCOL[0];
     drawRestBall();
     drawTrail(t);
-    iconWrap(G.ball.x, G.ball.y, function () { drawBall(t); }); pkDrawOver(t);
+    if (G.state !== 'place') iconWrap(G.ball.x, G.ball.y, function () { drawBall(t); }); pkDrawOver(t);
     if (G.restT >= 3 && !G.ball.hidden) {
       var ra = Math.min(1, (G.restT - 3) * 2), pu = (t * 1.2) % 1;
       ctx.save(); ctx.lineWidth = 3;
@@ -9084,7 +9273,7 @@ var QRDEC = (function () {
     }
     ctx.globalAlpha = 1;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    
+    drawWaiting(t);
   }
 
   /* ---------- pickups: crates drop them ---------- */
@@ -10390,7 +10579,7 @@ var QRDEC = (function () {
     last = now;
     var hold = G.pkWait && (!MP.on || (MP.host && !(MP.conns && MP.conns.length))); G.pkWait = false;
     /* one bad frame must never stop the game loop (that is what a freeze looks like) */
-    try { if (!hold) update(dt); } catch (e1) { if (window.console) console.error(e1); }
+    try { if (!hold) update(dt); } catch (e1) { if (window.console) console.error(e1); } try { pinSeats(); } catch (e2) {}
     try { draw(now / 1000); } catch (e2) { try { ctx.restore(); ctx.restore(); ctx.restore(); } catch (e3) {} if (window.console) console.error(e2); }
     requestAnimationFrame(frame);
   }
@@ -10566,6 +10755,7 @@ var QRDEC = (function () {
     if (vis && !CHAT.open && CHAT.msgs.length) chatRender();
   }, 700);
   $('verSide').textContent = VERSION;
+  spInit();
   resize();
   loadLevel(0);
   showMenu();
