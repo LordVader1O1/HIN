@@ -1130,8 +1130,36 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     return false;
   }
 
+  /* wall blocks that only touch at a corner look like a gap (and fooled the computer players): thicken every such corner
+     by filling one of the two open cells beside it, or, if that would cut the course in two, open a real gap instead */
+  function unpinch(g) {
+    var w = g.w, h = g.h, x, y, i, pass, again = true, a, b, c, e, floors, walls, k, done;
+    function count() { var j, m = 0; for (j = 0; j < w * h; j++) if (g.a[j] !== 1) m++; return m; }
+    function keepsAll(cell) {
+      var was = g.a[cell], from = -1, j, d, m = 0;
+      g.a[cell] = 1;
+      for (j = 0; j < w * h; j++) if (g.a[j] !== 1) { from = j; break; }
+      d = bfsGrid(g, from % w, (from / w) | 0);
+      for (j = 0; j < w * h; j++) if (d[j] >= 0) m++;
+      if (m === count()) return true;
+      g.a[cell] = was; return false;
+    }
+    for (pass = 0; again && pass < 40; pass++) {
+      again = false;
+      for (y = 0; y < h - 1; y++) for (x = 0; x < w - 1; x++) {
+        i = y * w + x; a = g.a[i] === 1; b = g.a[i + 1] === 1; c = g.a[i + w] === 1; e = g.a[i + w + 1] === 1;
+        if (a !== e || b !== c || a === b) continue;
+        floors = a ? [i + 1, i + w] : [i, i + w + 1]; walls = a ? [i, i + w + 1] : [i + 1, i + w];
+        done = false;
+        if (pass < 6) for (k = 0; k < 2 && !done; k++) done = keepsAll(floors[k]);
+        for (k = 0; k < 2 && !done; k++) { var wx = walls[k] % w, wy = (walls[k] / w) | 0; if (wx > 0 && wy > 0 && wx < w - 1 && wy < h - 1) { g.a[walls[k]] = 0; done = true; } }
+        if (done) again = true;
+      }
+    }
+  }
   function assembleLevel(g, theme, R_, d, seed, bio) {
-    var w = g.w, h = g.h, n = w * h, i, k, floorCnt = keepLargest(g);
+    var w = g.w, h = g.h, n = w * h, i, k, floorCnt;
+    keepLargest(g); unpinch(g); floorCnt = keepLargest(g);
     if (floorCnt < 100) return null;
     var cand = [], floorList = [];
     for (i = 0; i < n; i++) {
@@ -2462,7 +2490,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
 
   /* ---------- overlays ---------- */
-  var VERSION = 'Version 169';
+  var VERSION = 'Version 171';
   function setOverlay(html) {
     overlay.innerHTML = html + '<div class="ver corner">' + VERSION + '</div>';
     overlay.hidden = false;
@@ -7549,27 +7577,23 @@ var QRDEC = (function () {
      moving hazards are pure functions of the clock, so they need no syncing.
      ====================================================================== */
   var HZFX = [];
-  /* where a ramp at (x, y) lands the ball. It always points at the hole. With needGap the ramp must sit at the lip of a gap
-     (wall, water or pit) 36-260 px wide with clear ground beyond it, and the landing is just past that gap. */
+  /* where a ramp at (x, y) lands the ball. It always points at the hole and always lands it close to the hole, with nothing
+     but open ground between the two, so the jump is never wasted short of a wall. With needGap the jump must also clear something. */
   function rampAim(L, x, y, needGap) {
-    var hd = Math.hypot(L.hole.x - x, L.hole.y - y), ang = Math.atan2(L.hole.y - y, L.hole.x - x), c = Math.cos(ang), s = Math.sin(ang), d, px, py, bad, gs = -1, sp;
-    function blocked(qx, qy) { return distToSolid(L, qx, qy, R + 3) < R + 3 || hazardNear(L, qx, qy, R + 6) || puddleAt(L, qx, qy, 1); }
-    if (needGap) {
-      for (d = 24; d < Math.min(hd - 24, 440); d += 6) {
-        px = x + c * d; py = y + s * d; bad = blocked(px, py);
-        if (gs < 0) { if (bad) { if (d > 110) return null; gs = d; } else if (d > 110) return null; }
-        else if (!bad) {
-          if (d - gs >= 36 && d - gs <= 260) {
-            px += c * 12; py += s * 12;
-            if (!blocked(px, py) && distToSolid(L, px, py, R + 8) >= R + 8 && Math.hypot(L.hole.x - px, L.hole.y - py) < hd - 40) return { ang: ang, lx: px, ly: py, gap: d - gs };
-          }
-          return null;
-        }
-      }
-      return null;
+    var hd = Math.hypot(L.hole.x - x, L.hole.y - y), ang = Math.atan2(L.hole.y - y, L.hole.x - x), c = Math.cos(ang), s = Math.sin(ang), d, px, py, k, t, gap = 0;
+    function blocked(qx, qy) { return distToSolid(L, qx, qy, R + 3) < R + 3 || puddleAt(L, qx, qy, 1) || (L.water[Math.floor(qy / CS) * L.gw + Math.floor(qx / CS)] > 0); }
+    function clearToHole(from) { var q; for (q = from; q < hd - HOLE_R; q += 6) if (blocked(x + c * q, y + s * q)) return false; return true; }
+    /* prefer about 56px short of the hole (the ball rolls on), then a little nearer or further */
+    for (k = 0; k < 24; k++) {
+      t = hd - 56 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 8;
+      if (t < 70 || t > hd - 30 || t < hd - 140 || t > 500) continue;
+      px = x + c * t; py = y + s * t;
+      if (blocked(px, py) || hazardNear(L, px, py, R + 6) || distToSolid(L, px, py, R + 8) < R + 8 || !clearToHole(t)) continue;
+      for (d = 24; d < t; d += 6) if (blocked(x + c * d, y + s * d)) gap += 6;
+      if (needGap && gap < 30) return null;
+      return { ang: ang, lx: px, ly: py, gap: gap };
     }
-    sp = landSpot(x, y, ang, 210);
-    return sp ? { ang: ang, lx: sp.x, ly: sp.y, gap: 0 } : null;
+    return null;
   }
   var CHAL_NAMES = { tide: 'Big wave', road: 'Busy road', rail: 'Train line', cart: 'Mine carts', geyser: 'Geysers', tornado: 'Tornado', cat: 'Cats', storm: 'Thunderstorm', ramp: 'Jump ramps', crab: 'Crabs' };
   var CHAL_W = {
@@ -9991,7 +10015,7 @@ var QRDEC = (function () {
       p = coinPos(c, G.time); if (Math.hypot(p.x - x, p.y - y) > (force || 36)) continue;
       sfx.thunder();
       if (c.type === 'glow') { if (L.diaDone || G.dia) continue; diaStart(i, -1, p.x, p.y); if (MP.on) mpSend({ t: 'hz', k: 'dia', i: i, j: -1, x: r1(p.x), y: r1(p.y) }); return true; }
-      ro = glowOrbit(L, c.hx, c.hy, Math.random); c.zt = G.time + 30;
+      ro = glowOrbit(L, c.hx, c.hy, Math.random); c.zt = G.time + 1.5; c.hold = true; /* the shot that lit it cannot also blast it */
       coinGlow(c, ro.r1, ro.r2, ro.w1, ro.w2, Math.random() * 6.2832);
       if (MP.on) mpSend({ t: 'hz', k: 'cglow', i: i, a: [ro.r1, ro.r2, ro.w1, ro.w2, c.ph] });
       toast('Lightning turned a gold coin into a glowing coin!', 2.8);
@@ -10165,8 +10189,9 @@ var QRDEC = (function () {
       for (i = 0; i < L.pk.length; i++) { pk = L.pk[i]; d = Math.hypot(b.x - pk.x, b.y - pk.y); if (pk.ask) { if (MP.on && isBot(MP.turn)) { if (d < R + 10) aiPkChoose({ idx: MP.turn }, pk.ty, pk); continue; } if (d > R + 30) pk.armed = true; else if (d < R + 10 && pk.armed) { pk.off = false; pk.armed = false; } continue; } if (d < R + 10) { pkTake(pk, MP.on ? MP.me : 0, true); break; } }
     }
     /* lightning: zap neighbours */
-    if (G.zap && !spc() && G.state === 'roll' && !b.hidden && !G.air && !watching() && L.coins && L.coins.length) {
-      for (i = 0; i < L.coins.length; i++) { o = L.coins[i]; if (o.got || o.crate) continue; var cpz = coinPos(o, G.time); if (Math.hypot(cpz.x - b.x, cpz.y - b.y) < 52 * (G.zapLv || 1) && Math.hypot(cpz.x - b.x, cpz.y - b.y) > 26) { HZFX.push({ k: 'bolt', x: cpz.x, y: cpz.y, rx: 0, ry: 0, t: 0, life: 0.5 }); HZFX.push({ k: 'flash', x: 0, y: 0, t: 0, life: 0.2 }); sfx.thunder(); if (coinStrike(cpz.x, cpz.y, 6)) break; } }
+    if (G.state !== 'roll' && L.coins) for (i = 0; i < L.coins.length; i++) L.coins[i].hold = false;
+    if (G.zap && G.state === 'roll' && !b.hidden && !G.air && !watching() && L.coins && L.coins.length) {
+      for (i = 0; i < L.coins.length; i++) { o = L.coins[i]; if (o.got || o.crate || o.hold) continue; var cpz = coinPos(o, G.time); if (Math.hypot(cpz.x - b.x, cpz.y - b.y) < 52 * (G.zapLv || 1) && Math.hypot(cpz.x - b.x, cpz.y - b.y) > 26) { HZFX.push({ k: 'bolt', x: cpz.x, y: cpz.y, rx: 0, ry: 0, t: 0, life: 0.5 }); HZFX.push({ k: 'flash', x: 0, y: 0, t: 0, life: 0.2 }); sfx.thunder(); if (coinStrike(cpz.x, cpz.y, 6)) break; } }
     }
     if (G.zap && G.state === 'roll' && !b.hidden && !G.air) {
       for (i = G.obs.length - 1; i >= 0; i--) {
