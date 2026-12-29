@@ -1,6 +1,6 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}ol.lbsord { text-align: left; margin: 6px auto 4px; padding-left: 0; list-style: none; font-size: calc(14px * var(--ts, 1)); line-height: 1.6; max-width: 260px; }
 </style></head><body>
-<title>Hole In None!</title>
+<title>Hole In None!</title><meta name="claude:search" content="Hole In None mini golf game">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1694,30 +1694,56 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     if (!EXTRA.ufo || watching() || G.ufo || b.hidden || G.air || !(G.state === 'aim' || G.state === 'roll') || G.intro || G.time < (G.ufoCd || 0) || ghostOn() || raveOn()) return;
     for (i = 0; i < G.obs.length; i++) {
       o = G.obs[i]; if (o.kind !== 'saucer' || o.fly || G.time < (o.ufoCd || 0)) continue;
-      if (Math.hypot(b.x - o.x, b.y - o.y) < ufoR(o) + UFO_PAD) { o.ufoCd = G.time + 12; G.ufoCd = G.time + 10; sfx.ufo(); toast('A UFO has you!', 2); ufoGrab(true, o); return; }
+      if (Math.hypot(b.x - o.x, b.y - o.y) < ufoSight(o)) { o.ufoCd = G.time + 12; G.ufoCd = G.time + 10; sfx.ufo(); toast('A UFO has you!', 2); ufoGrab(true, o); return; }
     }
   }
-  /* saucers are drawn well above the size of the animal they came from */
-  function ufoR(o) { return clamp(o.r * 1.8, 23, 34); }
+  var UFO_HOV = 22;   /* how high a roaming saucer flies above its shadow */
+  /* how close a ball must be to a roaming saucer for it to be picked up */
+  function ufoSight(o) { return (clamp(o.r * 1.8, 23, 34) + UFO_PAD) * 1.25; }
+  /* the one UFO used by the pickup and by the animals of UFO mode */
+  function ufoCraft(ux, uy, t, crew) {
+    var i;
+    ctx.fillStyle = '#9fe8c0'; ctx.beginPath(); ctx.arc(ux, uy - 3, 11, Math.PI, 0); ctx.fill();
+    if (crew) { /* two little aliens peek out of the dome */
+      ctx.strokeStyle = '#1f6a2e'; ctx.lineWidth = 1;
+      [-4.5, 4.5].forEach(function (dx, ai) { var bob = Math.sin(t * 9 + ai * 2) * 0.8; ctx.fillStyle = '#58c46a'; ctx.beginPath(); ctx.ellipse(ux + dx, uy - 4 + bob, 3.2, 4.2, 0, 0, 6.2832); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#10301a'; ctx.beginPath(); ctx.arc(ux + dx - 1, uy - 5 + bob, 0.8, 0, 6.2832); ctx.arc(ux + dx + 1, uy - 5 + bob, 0.8, 0, 6.2832); ctx.fill(); });
+    }
+    ctx.fillStyle = '#8d96b8'; ctx.strokeStyle = '#2a3050'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(ux, uy + 2, 26, 8, 0, 0, 6.2832); ctx.fill(); ctx.stroke();
+    for (i = -2; i <= 2; i++) { ctx.fillStyle = Math.sin(t * 8 + i) > 0 ? '#ffe27a' : '#7dffb0'; ctx.beginPath(); ctx.arc(ux + i * 8, uy + 3, 1.7, 0, 6.2832); ctx.fill(); }
+  }
+  function ufoShadow(x, y) { ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.ellipse(x, y + 10, 24, 7, 0, 0, 6.2832); ctx.fill(); }
+  /* drawn after the whole course, so nothing on the map is ever in front of them */
+  function drawSaucers(t) {
+    var i, o, r, y;
+    if (!EXTRA.ufo) return;
+    for (i = 0; i < G.obs.length; i++) {
+      o = G.obs[i]; if (o.kind !== 'saucer' || o.fly || (G.ufo && G.ufo.o === o)) continue;   /* a busy one is drawn by its own abduction */
+      r = ufoSight(o); y = o.y - UFO_HOV + Math.sin(t * 3 + o.seed) * 2;
+      ctx.save();
+      ctx.fillStyle = 'rgba(125,255,176,0.09)'; ctx.strokeStyle = 'rgba(125,255,176,' + (0.45 + 0.2 * Math.sin(t * 4 + o.seed)) + ')'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 5]); ctx.lineDashOffset = -t * 14;
+      ctx.beginPath(); ctx.arc(o.x, o.y, r, 0, 6.2832); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+      ufoShadow(o.x, o.y); ufoCraft(o.x, y, t, true);
+      ctx.restore();
+    }
+  }
+  /* saucers drift over walls, water and everything else, turning gently and coming back at the edge of the map */
+  function ufoFly(o, dt) {
+    var V = G.L.view, sp = clamp((o.spd || 50) * 0.65, 24, 38), m = 30;
+    if (o.pause > 0) o.pause -= dt;
+    o.turnT = (o.turnT || 0) - dt;
+    if (o.turnT <= 0) { o.turnT = rand(1.5, 3.5); o.turnRate = rand(-0.6, 0.6); if (RNG() < 0.2) o.hd += rand(-1.8, 1.8); }
+    o.hd += (o.turnRate || 0) * dt;
+    var x = o.x + Math.cos(o.hd) * sp * dt, y = o.y + Math.sin(o.hd) * sp * dt;
+    if (x < V.x0 + m || x > V.x1 - m) { o.hd = Math.PI - o.hd; x = clamp(x, V.x0 + m, V.x1 - m); }
+    if (y < V.y0 + m || y > V.y1 - m) { o.hd = -o.hd; y = clamp(y, V.y0 + m, V.y1 - m); }
+    o.x = x; o.y = y; o.face = o.hd; o.vx = Math.cos(o.hd) * sp; o.vy = Math.sin(o.hd) * sp;
+  }
   /* where a saucer settles again after setting a ball down: a little way off */
   function ufoPark(o, x, y) {
-    var i, a, px, py;
-    for (i = 0; i < 24; i++) { a = i * 2.39996; px = x + Math.cos(a) * (90 + (i % 3) * 25); py = y + Math.sin(a) * (90 + (i % 3) * 25); if (distToSolid(G.L, px, py, o.r) >= o.r) return { x: px, y: py }; }
-    return { x: o.x, y: o.y };
+    var V = G.L.view, a = o.seed || 0;
+    return { x: clamp(x + Math.cos(a) * 110, V.x0 + 30, V.x1 - 30), y: clamp(y + Math.sin(a) * 110, V.y0 + 30, V.y1 - 30) };
   }
   function ufoOwn(o, park) { var u = G.ufo; if (!u || !o) return; u.o = o; u.ox = o.x; u.oy = o.y; u.pk = park || { x: o.x, y: o.y }; o.vx = 0; o.vy = 0; }
-  function drawSaucer(o, t) {
-    if (G.ufo && G.ufo.o === o) return;   /* this one is off doing the abducting */
-    var r = ufoR(o), i, a, y = o.y - 3 + Math.sin(t * 3 + o.seed) * 2;
-    ctx.save();
-    ctx.fillStyle = 'rgba(125,255,176,0.10)'; ctx.strokeStyle = 'rgba(125,255,176,' + (0.45 + 0.2 * Math.sin(t * 4 + o.seed)) + ')'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 5]); ctx.lineDashOffset = -t * 14;
-    ctx.beginPath(); ctx.arc(o.x, o.y, r + UFO_PAD, 0, 6.2832); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(o.x + 2, o.y + 7, r, r * 0.45, 0, 0, 6.2832); ctx.fill();
-    ctx.fillStyle = '#9fe8c0'; ctx.strokeStyle = '#2f9a5a'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(o.x, y - 2, r * 0.55, Math.PI, 0); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#8d96b8'; ctx.strokeStyle = '#2a3050'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(o.x, y + 1, r * 1.2, r * 0.52, 0, 0, 6.2832); ctx.fill(); ctx.stroke();
-    for (i = 0; i < 6; i++) { a = i * 1.047 + t * 2; if (Math.sin(a) < -0.3) continue; ctx.fillStyle = (i % 2) ? '#ffe27a' : '#ff7a54'; ctx.beginPath(); ctx.arc(o.x + Math.cos(a) * r * 0.95, y + 1 + Math.sin(a) * r * 0.36, 1.7, 0, 6.2832); ctx.fill(); }
-    ctx.restore();
-  }
   var SPAWN_BIO = null;
   function animalFor(k) { if (!SPAWN_BIO) return k; if (k === 'hedgehog') return SPAWN_BIO.anim[0]; if (k === 'duck') return SPAWN_BIO.anim[1]; return k; }
   function animalPace(o) {
@@ -1885,6 +1911,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     if (d < rad) { if (d < 0.01) { d = 1; o.x = tx + 1; } setObsPos(o, tx + (o.x - tx) / d * rad, ty + (o.y - ty) / d * rad); if (o.fvx !== undefined) { var dn = ((o.x - tx) * o.fvx + (o.y - ty) * o.fvy) / rad; if (dn < 0) { o.fvx -= dn * (o.x - tx) / rad; o.fvy -= dn * (o.y - ty) / rad; } } }
   }
   function stepAnimal(o, dt) {
+    if (o.kind === 'saucer') { ufoFly(o, dt); return; }
     stepAnimal0(o, dt);
     if (o.kind === 'cat') catKeepOut(o);
   }
@@ -2567,7 +2594,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
 
   /* ---------- overlays ---------- */
-  var VERSION = 'Version 178';
+  var VERSION = 'Version 179';
   function setOverlay(html) {
     overlay.innerHTML = html + '<div class="ver corner">' + VERSION + '</div>';
     overlay.hidden = false;
@@ -3576,7 +3603,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   }
   function drawObstacleRaw(o, t) {
     var k = o.kind, i;
-    if (k === 'saucer') { drawSaucer(o, t); return; }
+    if (k === 'saucer') return;   /* flown above everything by drawSaucers */
     if (k === 'rock') {
       var s = o.vr / 12;
       ctx.fillStyle = 'rgba(0,0,0,0.28)'; rockPath(o, 1, 2 + s * 0.4, 3 + s * 0.6); ctx.fill();
@@ -4372,7 +4399,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     for (i = 0; i < G.obs.length; i++) {
       o = G.obs[i];
       if (o.fly || o.kind === 'bat' || o.kind === 'cat') continue;
-      if (o.kind === 'saucer') { if (!watching() && !G.ufo && !p.air && !p.ghost && !p.rave && G.time >= (o.ufoCd || 0) && Math.hypot(p.x - o.x, p.y - o.y) < ufoR(o) + UFO_PAD) { o.ufoCd = G.time + 14; oppUfo(p, true, o); return true; } continue; }
+      if (o.kind === 'saucer') { if (!watching() && !G.ufo && !p.air && !p.ghost && !p.rave && G.time >= (o.ufoCd || 0) && Math.hypot(p.x - o.x, p.y - o.y) < ufoSight(o)) { o.ufoCd = G.time + 14; oppUfo(p, true, o); return true; } continue; }
       if (p.rave && isAnimal(o)) continue;
       if (Math.abs(p.x - o.x) > o.reach + R + 2 || Math.abs(p.y - o.y) > o.reach + R + 2) continue;
       if (EXTRA.sup && isAnimal(o) && o.kind !== 'saucer') { if (!watching() && Math.hypot(p.x - o.x, p.y - o.y) < o.r + R + 2) supFling(o, p); continue; }
@@ -10894,27 +10921,18 @@ var QRDEC = (function () {
   function pkDrawOver(t) {
     var L = G.L, b = G.ball, h = L.hole, u = G.ufo, nk = G.nuke, k, x, y, i, e;
     try { raveDraw(t); } catch (er) {}
-    metDraw(t); cineDraw(); alienDraw(t); if (G.vac) vacDraw(t);
+    drawSaucers(t); metDraw(t); cineDraw(); alienDraw(t); if (G.vac) vacDraw(t);
     var ub = (u && u.p) ? u.p : b, OX = cv.width / (2 * G.cam.s) + 90, OY = cv.height / (2 * G.cam.s) + 90;
     if (u && !ub.hidden && !(u.ab && u.t >= 1.0) && u.t < u.dur) { u.px = ub.x; u.py = ub.y; }   /* once the drop is done the UFO leaves from where it dropped the ball, whatever the ball does next */
     if (u && (!ub.hidden || u.ab || u.px !== undefined) && !u.gone) {
       var gx = u.px !== undefined ? u.px : ub.x, gy = u.py !== undefined ? u.py : ub.y;
       var ph = Math.min(1, u.t / 1.0), alt = 46, ux, uy;
-      var usc = u.o ? Math.max(1, ufoR(u.o) * 1.2 / 26) : 1;
-      if (u.t < 1.0) { e = 1 - Math.pow(1 - ph, 3); if (u.o) { e = ph * ph * (3 - 2 * ph); ux = lerp(u.ox, gx, e); uy = lerp(u.oy, gy - alt, e); } else { ux = gx + OX * (1 - e); uy = gy - alt - OY * (1 - e); } }
+            if (u.t < 1.0) { e = 1 - Math.pow(1 - ph, 3); if (u.o) { e = ph * ph * (3 - 2 * ph); ux = lerp(u.ox, gx, e); uy = lerp(u.oy - UFO_HOV, gy - alt, e); } else { ux = gx + OX * (1 - e); uy = gy - alt - OY * (1 - e); } }
       else if (u.t < u.dur) { ux = gx; uy = gy - alt; }
-      else if (u.o && !u.ab) { k = Math.min(1, (u.t - u.dur) / 1.0); e = k * k * (3 - 2 * k); ux = lerp(gx, u.pk.x, e); uy = lerp(gy - alt, u.pk.y, e); }
+      else if (u.o && !u.ab) { k = Math.min(1, (u.t - u.dur) / 1.0); e = k * k * (3 - 2 * k); ux = lerp(gx, u.pk.x, e); uy = lerp(gy - alt, u.pk.y - UFO_HOV, e); }
       else { k = (u.t - u.dur) / 1.4; ux = gx + OX * k * 1.15; uy = gy - alt - OY * k * 1.15; if (cv.width / 2 + (ux - G.cam.x) * G.cam.s > cv.width + 60 || cv.height / 2 + (uy - G.cam.y) * G.cam.s < -60) u.gone = true; }
       if (u.t > 0.5 && u.t < u.dur) { var bm = ctx.createLinearGradient(0, uy, 0, gy + 10); bm.addColorStop(0, 'rgba(120,255,170,0.6)'); bm.addColorStop(1, 'rgba(120,255,170,0.12)'); ctx.fillStyle = bm; ctx.beginPath(); ctx.moveTo(ux - 8, uy + 6); ctx.lineTo(ux + 8, uy + 6); ctx.lineTo(gx + 22, gy + 10); ctx.lineTo(gx - 22, gy + 10); ctx.closePath(); ctx.fill(); }
-      ctx.save(); ctx.translate(ux, uy); ctx.scale(usc, usc); ctx.translate(-ux, -uy);
-      ctx.fillStyle = '#9fe8c0'; ctx.beginPath(); ctx.arc(ux, uy - 3, 11, Math.PI, 0); ctx.fill();
-      if (u.lines) { /* two little aliens peek out of the dome */
-        ctx.strokeStyle = '#1f6a2e'; ctx.lineWidth = 1;
-        [-4.5, 4.5].forEach(function (dx, ai) { var bob = Math.sin(t * 9 + ai * 2) * 0.8; ctx.fillStyle = '#58c46a'; ctx.beginPath(); ctx.ellipse(ux + dx, uy - 4 + bob, 3.2, 4.2, 0, 0, 6.2832); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#10301a'; ctx.beginPath(); ctx.arc(ux + dx - 1, uy - 5 + bob, 0.8, 0, 6.2832); ctx.arc(ux + dx + 1, uy - 5 + bob, 0.8, 0, 6.2832); ctx.fill(); });
-      }
-      ctx.fillStyle = '#8d96b8'; ctx.strokeStyle = '#2a3050'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(ux, uy + 2, 26, 8, 0, 0, 6.2832); ctx.fill(); ctx.stroke();
-      for (i = -2; i <= 2; i++) { ctx.fillStyle = Math.sin(t * 8 + i) > 0 ? '#ffe27a' : '#7dffb0'; ctx.beginPath(); ctx.arc(ux + i * 8, uy + 3, 1.7, 0, 6.2832); ctx.fill(); }
-      ctx.restore();
+      ufoShadow(ux, u.t >= 1.0 && u.t < u.dur ? gy : uy + UFO_HOV); ufoCraft(ux, uy, t, !!(u.lines || u.o));
       if (u.lines && u.t >= 1.0) {
         var li = Math.floor((u.t - 1.0) / u.tl);
         if (li >= 0 && li < u.lines.length) {
