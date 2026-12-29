@@ -1002,7 +1002,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   var ANIMALS = {
     hedgehog: { r: 11, spd: [46, 70] }, duck: { r: 11, spd: [34, 52] }, lizard: { r: 8, spd: [60, 90] }, snake: { r: 9, spd: [50, 80] },
     frog: { r: 9, spd: [45, 70] }, croc: { r: 24, spd: [26, 40] }, reindeer: { r: 15, spd: [55, 85] }, bear: { r: 21, spd: [28, 44] },
-    bat: { r: 8, spd: [70, 110] }, spider: { r: 9, spd: [40, 70] }, cat: { r: 15.4, spd: [45, 75] }
+    bat: { r: 8, spd: [70, 110] }, spider: { r: 9, spd: [40, 70] }, cat: { r: 15.4, spd: [45, 75] }, saucer: { r: 12, spd: [40, 65] }
   };
   var ANIM_OF = { meadow: ['hedgehog', 'duck'], forest: ['hedgehog', 'duck'], city: ['hedgehog', 'duck'], beach: ['duck', 'lizard'], jungle: ['frog', 'snake'],
     desert: ['lizard', 'snake'], swamp: ['frog', 'croc'], snow: ['reindeer', 'bear'], cave: ['bat', 'spider'], volcano: ['lizard', 'snake'] };
@@ -1118,6 +1118,8 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     gx = Math.floor(x / CS); gy = Math.floor(y / CS);
     return gx >= 0 && gy >= 0 && gx < L.gw && gy < L.gh && L.vm[gy * L.gw + gx] === 1;
   }
+  function wetKill(L, x, y) { return !EXTRA.stm && !EXTRA.sup && puddleAt(L, x, y, 1); }
+  function mudAt(L, x, y) { return puddleAt(L, x, y, 2) || (EXTRA.stm && !EXTRA.sup && puddleAt(L, x, y, 1)); }
   function puddleAt(L, x, y, kind) {
     if (G.bh && L === G.L && bhVoidAt(x, y)) return false;
     if (L.dyn && L.dyn.length && kind === 1) { var di, dd, dr; for (di = 0; di < L.dyn.length; di++) { dd = L.dyn[di]; dr = dynRad(dd); if (dr > dd.r * 0.5 && Math.hypot(x - dd.x, y - dd.y) < dr) return true; } }
@@ -1492,7 +1494,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     /* what is inside each crate is decided here from the level seed, so every device agrees */
     (function () {
       var crs = obs.filter(function (q) { return q.kind === 'crate'; }), crg = mulberry32((L.seed ^ 0x51ed270b) >>> 0), gn = L.goldN | 0, an = obs.filter(isAnimal).length, pkl, q, j, tmp, ord = [];
-      pkl = PK_KEYS.filter(function (k) { return k === 'hole' ? (i + 1 < G.rounds && fb !== 'space') : k === 'pork' ? (an >= 2 || fb === 'space') : k === 'mow' ? (fb === 'space' || hasLong(L)) : k === 'ghost' ? fb !== 'space' : k === 'meteor' ? fb === 'space' : k === 'fish' ? (fb === 'space' || obs.some(function (q) { return q.kind === 'cat'; })) : true; });
+      pkl = PK_KEYS.filter(function (k) { return !pkOff(k) && (k === 'hole' ? (i + 1 < G.rounds && fb !== 'space') : k === 'pork' ? (an >= 2 || fb === 'space') : k === 'mow' ? (fb === 'space' || hasLong(L)) : k === 'ghost' ? fb !== 'space' : k === 'meteor' ? fb === 'space' : k === 'fish' ? (fb === 'space' || obs.some(function (q) { return q.kind === 'cat'; })) : true); });
       for (q = 0; q < crs.length; q++) ord.push(q);
       for (q = ord.length - 1; q > 0; q--) { j = Math.floor(crg() * (q + 1)); tmp = ord[q]; ord[q] = ord[j]; ord[j] = tmp; }
       var cdone = 0, kk;
@@ -1520,7 +1522,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     G.ball = { x: cx, y: cy, vx: 0, vy: 0, hidden: false }; G.turnStamp = G.time;
     G.safe = { x: cx, y: cy };
     G.tee = { x: cx, y: cy };
-    G.strokes = 0; G.pinT = 0; G.settleT = 0; G.pinned = false; G.bird = null; G.obirds = []; G.landT = 0; G.particles = []; G.aim = null; G.drag = null; G.after = null; G.toast = null;
+    G.strokes = 0; G.pinT = 0; G.settleT = 0; G.pinned = false; G.bird = null; G.birdEat = false; G.obirds = []; G.landT = 0; G.particles = []; G.aim = null; G.drag = null; G.after = null; G.toast = null;
     G.intro = null; G.mapView = false; G.restT = 0;
     if (MOBS > 1 && !G.zoomTouched) G.zoom = 1.8;
     var t;
@@ -1545,6 +1547,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   /* the whole course always fits on screen */
   function camTarget() {
     var L = G.L, V = L.view, vw0 = V.x1 - V.x0, vh0 = V.y1 - V.y0, fit = Math.min(cv.width / (vw0 + 24), cv.height / (vh0 + 24)), z = G.zoom || 1;
+    if (revealing()) return { x: (V.x0 + V.x1) / 2, y: (V.y0 + V.y1) / 2, s: fit };
     if (G.cine && G.cine.t < G.cine.dur) {
       var cf = G.cine.fn(G.cine.t), cs0 = fit * Math.max(1, G.cine.zf ? G.cine.zf(G.cine.t) : G.cine.z), cvw = cv.width / cs0, cvh = cv.height / cs0, m0 = 12;
       return { x: cvw >= vw0 + 2 * m0 ? (V.x0 + V.x1) / 2 : clamp(cf.x, V.x0 + cvw / 2 - m0, V.x1 - cvw / 2 + m0), y: cvh >= vh0 + 2 * m0 ? (V.y0 + V.y1) / 2 : clamp(cf.y, V.y0 + cvh / 2 - m0, V.y1 - cvh / 2 + m0), s: cs0 };
@@ -1656,13 +1659,13 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     if (DISCO.next < now - 0.2 || DISCO.next > now + 2) { DISCO.next = now + 0.06; DISCO.step = 0; }
     while (DISCO.next < now + 0.25) {
       d = DISCO.next - now; st = DISCO.step % 16; bar = Math.floor(DISCO.step / 16) % 4; ch = DCH[bar];
-      if (st % 4 === 0) vox({ f: [[0, 160], [0.1, 44]], type: 'sine', dur: 0.2, g: 0.28125, att: 0.002, rel: 0.12, delay: d, bus: 'sfx' });
-      if (st === 4 || st === 12) vox({ noise: 0.9, dur: 0.12, g: 0.09, att: 0.002, rel: 0.09, delay: d, bus: 'sfx' });
-      if (st % 4 === 2) vox({ noise: 0.6, dur: 0.07, g: 0.050625, att: 0.002, rel: 0.05, delay: d, bus: 'sfx' });
-      else if (st % 2 === 1) vox({ noise: 0.4, dur: 0.03, g: 0.016875, att: 0.001, rel: 0.02, delay: d, bus: 'sfx' });
-      if (st % 2 === 0) { var bn = DBS[bar] + ((st / 2) % 2 ? 12 : 0); vox({ f: [[0, mf(bn)]], type: 'sawtooth', dur: 0.2, g: 0.084375, att: 0.004, rel: 0.1, delay: d, bus: 'sfx' }); }
-      if (st === 3 || st === 6 || st === 11 || st === 14) for (i = 0; i < 3; i++) vox({ f: [[0, mf(ch[i] + 12)]], type: 'square', dur: 0.12, g: 0.016875, att: 0.003, rel: 0.07, delay: d, bus: 'sfx' });
-      if (st % 2 === 0 || st === 15) { ld = DLD[(DISCO.step >> 1) % DLD.length]; vox({ f: [[0, mf(69 + ld + (bar === 1 ? -4 : bar === 2 ? -9 : bar === 3 ? -2 : 0))]], type: 'triangle', dur: 0.14, g: 0.030975, att: 0.004, rel: 0.09, delay: d, bus: 'sfx' }); }
+      if (st % 4 === 0) vox({ f: [[0, 160], [0.1, 44]], type: 'sine', dur: 0.2, g: 0.28125, att: 0.002, rel: 0.12, delay: d, bus: 'pick' });
+      if (st === 4 || st === 12) vox({ noise: 0.9, dur: 0.12, g: 0.09, att: 0.002, rel: 0.09, delay: d, bus: 'pick' });
+      if (st % 4 === 2) vox({ noise: 0.6, dur: 0.07, g: 0.050625, att: 0.002, rel: 0.05, delay: d, bus: 'pick' });
+      else if (st % 2 === 1) vox({ noise: 0.4, dur: 0.03, g: 0.016875, att: 0.001, rel: 0.02, delay: d, bus: 'pick' });
+      if (st % 2 === 0) { var bn = DBS[bar] + ((st / 2) % 2 ? 12 : 0); vox({ f: [[0, mf(bn)]], type: 'sawtooth', dur: 0.2, g: 0.084375, att: 0.004, rel: 0.1, delay: d, bus: 'pick' }); }
+      if (st === 3 || st === 6 || st === 11 || st === 14) for (i = 0; i < 3; i++) vox({ f: [[0, mf(ch[i] + 12)]], type: 'square', dur: 0.12, g: 0.016875, att: 0.003, rel: 0.07, delay: d, bus: 'pick' });
+      if (st % 2 === 0 || st === 15) { ld = DLD[(DISCO.step >> 1) % DLD.length]; vox({ f: [[0, mf(69 + ld + (bar === 1 ? -4 : bar === 2 ? -9 : bar === 3 ? -2 : 0))]], type: 'triangle', dur: 0.14, g: 0.030975, att: 0.004, rel: 0.09, delay: d, bus: 'pick' }); }
       DISCO.next += sd; DISCO.step++;
     }
   }
@@ -1677,6 +1680,44 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   }
   function ghostOn() { return !!G.ghost || (!watching() && G.state === 'aim' && pkW(poisIdx()).g > 0); }
   function isAnimal(o) { return ANIMALS[o.kind] !== undefined; }
+  var UFO_PAD = 24;   /* how far beyond its hull a saucer's beam reaches */
+  function ufoMorph() {
+    var i, o;
+    for (i = 0; i < G.obs.length; i++) {
+      o = G.obs[i];
+      if (EXTRA.ufo) { if (isAnimal(o) && o.kind !== 'saucer') { o.was = o.kind; o.kind = 'saucer'; o.fight = null; o.ufoCd = G.time + 3; } }
+      else if (o.kind === 'saucer' && o.was) o.kind = o.was;
+    }
+  }
+  function ufoCheck() {
+    var b = G.ball, i, o;
+    if (!EXTRA.ufo || watching() || G.ufo || b.hidden || G.air || !(G.state === 'aim' || G.state === 'roll') || G.intro || G.time < (G.ufoCd || 0) || ghostOn() || raveOn()) return;
+    for (i = 0; i < G.obs.length; i++) {
+      o = G.obs[i]; if (o.kind !== 'saucer' || o.fly || G.time < (o.ufoCd || 0)) continue;
+      if (Math.hypot(b.x - o.x, b.y - o.y) < ufoR(o) + UFO_PAD) { o.ufoCd = G.time + 12; G.ufoCd = G.time + 10; sfx.ufo(); toast('A UFO has you!', 2); ufoGrab(true, o); return; }
+    }
+  }
+  /* saucers are drawn well above the size of the animal they came from */
+  function ufoR(o) { return clamp(o.r * 1.8, 23, 34); }
+  /* where a saucer settles again after setting a ball down: a little way off */
+  function ufoPark(o, x, y) {
+    var i, a, px, py;
+    for (i = 0; i < 24; i++) { a = i * 2.39996; px = x + Math.cos(a) * (90 + (i % 3) * 25); py = y + Math.sin(a) * (90 + (i % 3) * 25); if (distToSolid(G.L, px, py, o.r) >= o.r) return { x: px, y: py }; }
+    return { x: o.x, y: o.y };
+  }
+  function ufoOwn(o, park) { var u = G.ufo; if (!u || !o) return; u.o = o; u.ox = o.x; u.oy = o.y; u.pk = park || { x: o.x, y: o.y }; o.vx = 0; o.vy = 0; }
+  function drawSaucer(o, t) {
+    if (G.ufo && G.ufo.o === o) return;   /* this one is off doing the abducting */
+    var r = ufoR(o), i, a, y = o.y - 3 + Math.sin(t * 3 + o.seed) * 2;
+    ctx.save();
+    ctx.fillStyle = 'rgba(125,255,176,0.10)'; ctx.strokeStyle = 'rgba(125,255,176,' + (0.45 + 0.2 * Math.sin(t * 4 + o.seed)) + ')'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 5]); ctx.lineDashOffset = -t * 14;
+    ctx.beginPath(); ctx.arc(o.x, o.y, r + UFO_PAD, 0, 6.2832); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(o.x + 2, o.y + 7, r, r * 0.45, 0, 0, 6.2832); ctx.fill();
+    ctx.fillStyle = '#9fe8c0'; ctx.strokeStyle = '#2f9a5a'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(o.x, y - 2, r * 0.55, Math.PI, 0); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#8d96b8'; ctx.strokeStyle = '#2a3050'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(o.x, y + 1, r * 1.2, r * 0.52, 0, 0, 6.2832); ctx.fill(); ctx.stroke();
+    for (i = 0; i < 6; i++) { a = i * 1.047 + t * 2; if (Math.sin(a) < -0.3) continue; ctx.fillStyle = (i % 2) ? '#ffe27a' : '#ff7a54'; ctx.beginPath(); ctx.arc(o.x + Math.cos(a) * r * 0.95, y + 1 + Math.sin(a) * r * 0.36, 1.7, 0, 6.2832); ctx.fill(); }
+    ctx.restore();
+  }
   var SPAWN_BIO = null;
   function animalFor(k) { if (!SPAWN_BIO) return k; if (k === 'hedgehog') return SPAWN_BIO.anim[0]; if (k === 'duck') return SPAWN_BIO.anim[1]; return k; }
   function animalPace(o) {
@@ -1814,7 +1855,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     var b = G.ball, dx = b.x - o.x, dy = b.y - o.y, dd = Math.hypot(dx, dy), a, st;
     if (dd > 190 || !clearLine(o.x, o.y, b.x, b.y)) return false;
     a = Math.atan2(dy, dx); o.hd = a; o.face = a; o.pause = 0; st = 135 * dt;
-    if (dd < o.r + R + 3) { G.eater = o; handle('eaten'); return true; }
+    if (dd < o.r + R + 3) { if (EXTRA.sup) { supFling(o, b); return true; } G.eater = o; handle('eaten'); return true; }
     o.x += Math.cos(a) * Math.min(st, dd); o.y += Math.sin(a) * Math.min(st, dd); o.vx = Math.cos(a) * 135; o.vy = Math.sin(a) * 135;
     return true;
   }
@@ -1895,12 +1936,13 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   }
   function pushBall(dt) {
     var b = G.ball, i, o, dx, dy, d, nx, ny, ov, x, y;
-    if (!(G.state === 'aim' || (G.state === 'roll' && Math.hypot(b.vx, b.vy) <= 45)) || G.aim || b.hidden || G.air || G.snare || ghostOn() || raveOn() || G.hungry) return;   /* hungry animals eat the ball, they do not shove it */
+    if (!(G.state === 'aim' || (G.state === 'roll' && Math.hypot(b.vx, b.vy) <= 45)) || G.aim || b.hidden || G.air || G.snare || ghostOn() || raveOn() || hungryOn()) return;   /* hungry animals eat the ball, they do not shove it */
     for (i = 0; i < G.obs.length; i++) {
       o = G.obs[i];
-      if (!isAnimal(o) || o.fly || o.kind === 'bat' || o.kind === 'cat') continue;
+      if (!isAnimal(o) || o.fly || o.kind === 'bat' || o.kind === 'cat' || o.kind === 'saucer') continue;
       dx = b.x - o.x; dy = b.y - o.y; d = Math.hypot(dx, dy); ov = o.r + R - d;
       if (ov <= 0) continue;
+      if (EXTRA.sup) { supFling(o, b); continue; }
       if (o.kind === 'croc' || o.kind === 'bear' || o.kind === 'spider') { G.eater = o; handle('eaten'); return; }
       if (o.kind === 'hedgehog' && !G.stickBy && G.time > (G.stickCd || 0)) {
         sfx.spike(); G.stickBy = o; G.stickT = 2.4 + Math.random() * 0.8; G.stickCd = G.time + 5.5; G.stickOff = { x: b.x - o.x, y: b.y - o.y }; b.vx = 0; b.vy = 0;
@@ -2000,22 +2042,43 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     }
     if (out.length) { sfx.boom && sfx.boom(); if (MP.on) mpSend({ t: 'hz', k: 'carve', c: out }); }
   }
+  /* SUPER: whatever animal the ball touches goes flying */
+  function supFling(o, q) {
+    var a = Math.atan2(o.y - q.y, o.x - q.x) + (Math.random() - 0.5) * 0.7, D = 230 + Math.random() * 170, sx = o.x, sy = o.y, spot;
+    if (o.fly) return;
+    spot = landSpot(sx, sy, a, D) || landSpot(sx, sy, a + 1.57, D) || landSpot(sx, sy, a - 1.57, D) || landSpot(sx, sy, a + 3.14, D) || { x: sx, y: sy };
+    tossApply('o', o, sx, sy, spot.x, spot.y);
+    o.fight = null; o.chase = false; o.cd = o.boredUntil = G.time + 3; if (G.stickBy === o) { G.stickBy = null; G.stickT = 0; }
+    burst(sx, sy, '#ffffff', 14, 160, 0.6); sfx.boing();
+    if (MP.on && !watching()) { var oi = G.obs.indexOf(o); if (oi >= 0) mpSend({ t: 'hz', k: 'toss', a: [['o', oi, r1(sx), r1(sy), r1(spot.x), r1(spot.y)]] }); }
+  }
+  /* SUPER: near the flag the ball is drawn in, gently at first, until it drops */
+  var SUP_PULL = 90;
+  function supMagnet(q, h) {
+    var L = G.L, dx = L.hole.x - q.x, dy = L.hole.y - q.y, d = Math.hypot(dx, dy), k, sp;
+    if (!EXTRA.sup || d > SUP_PULL || d < 0.01 || !clearLine(q.x, q.y, L.hole.x, L.hole.y)) return false;
+    k = 1 - d / SUP_PULL; q.vx += dx / d * (320 + 420 * k) * h; q.vy += dy / d * (320 + 420 * k) * h;
+    sp = Math.hypot(q.vx, q.vy);
+    if (sp < 520) { var e = Math.exp(-2.6 * h); q.vx *= e; q.vy *= e; }
+    return true;
+  }
   function physics(h) {
     var b = G.ball, L = G.L, i, wx = 0, wy = 0, z, ci = cellOf(L, b.x, b.y), tid = L.terr[ci];
     if (G.ufo && G.air) return null;
     var gh = ghostOn(), rvA = raveOn();
-    if (!gh && puddleAt(L, b.x, b.y, 1)) return 'water';
-    tid = puddleAt(L, b.x, b.y, 2) ? T_MUD : (tid === T_MUD ? 0 : tid);
+    if (!gh && wetKill(L, b.x, b.y)) return 'water';
+    tid = mudAt(L, b.x, b.y) ? T_MUD : (tid === T_MUD ? 0 : tid);
     if (gh) tid = 0; else if (G.mow && tid === T_LONG) { mowAt(b.x, b.y); tid = 0; }
     for (i = 0; !gh && i < L.zones.length; i++) {
       z = L.zones[i];
+      if (EXTRA.sup && z.type === 'pit') continue;
       if (Math.abs(b.x - z.x - z.w / 2) < z.w && Math.abs(b.y - z.y - z.h / 2) < z.h && inEllipse(z, b.x, b.y, 0.82) && !bhVoidAt(b.x, b.y)) return z.type;
     }
-    if (!gh && L.wd[ci] >= 0 && tid !== T_MUD && !puddleAt(L, b.x, b.y, 1)) { var wa = L.wa[ci]; wx = Math.cos(wa) * L.wf[ci]; wy = Math.sin(wa) * L.wf[ci]; }
+    if (!gh && !EXTRA.sup && L.wd[ci] >= 0 && tid !== T_MUD && !puddleAt(L, b.x, b.y, 1)) { var wa = L.wa[ci]; wx = Math.cos(wa) * L.wf[ci]; wy = Math.sin(wa) * L.wf[ci]; }
     var T = terrOf(L, tid), sp = Math.hypot(b.vx, b.vy);
     if (G.bh && G.state === 'roll') bhPull(b, h);
     if (sp > 0) {
-      var ns = sp * Math.exp(-T.drag * h) - T.fr * h;
+      var sk2 = EXTRA.sup ? SUP_DRAG : 1, ns = sp * Math.exp(-T.drag * sk2 * h) - T.fr * sk2 * h;
       if (ns < 0) ns = 0;
       var k = ns / sp; b.vx *= k; b.vy *= k;
     }
@@ -2028,9 +2091,11 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     for (i = 0; i < G.obs.length; i++) {
       o = G.obs[i];
       if (o.fly) continue;
+      if (o.kind === 'saucer') continue;
       if (gh && (isAnimal(o) || o.kind === 'web' || o.kind === 'fan')) continue;
       if (rvA && isAnimal(o)) continue;
       if (Math.abs(b.x - o.x) > o.reach + R + 2 || Math.abs(b.y - o.y) > o.reach + R + 2) continue;
+      if (EXTRA.sup && isAnimal(o)) { if (G.state === 'roll' && Math.hypot(b.x - o.x, b.y - o.y) < o.r + R + 2) supFling(o, b); continue; }
       if (o.kind === 'fan') {
         for (q = 0; q < 2; q++) {
           ang = o.ang + q * 1.5708; ca = Math.cos(ang) * o.arm; sa = Math.sin(ang) * o.arm;
@@ -2046,8 +2111,8 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
         if (v > 0 && G.state === 'roll') G.brk = o;
       } else if (o.kind === 'web') {
         if (G.state === 'roll' && !G.snare && !bhVoidAt(o.x, o.y) && Math.hypot(b.x - o.x, b.y - o.y) < o.r - 3) { G.snareBy = o; return 'snared'; }
-      } else if ((o.kind === 'croc' || o.kind === 'bear' || o.kind === 'spider' || (G.hungry && isAnimal(o))) && G.state === 'roll' && Math.hypot(b.x - o.x, b.y - o.y) < o.r + R + 2) {
-        G.eater = o; if (G.hungry && o.kind !== 'croc' && o.kind !== 'bear' && o.kind !== 'spider') hungryFed(o);
+      } else if ((o.kind === 'croc' || o.kind === 'bear' || o.kind === 'spider' || (hungryOn() && isAnimal(o))) && G.state === 'roll' && Math.hypot(b.x - o.x, b.y - o.y) < o.r + R + 2) {
+        G.eater = o; if (EXTRA.nom || (hungryOn() && o.kind !== 'croc' && o.kind !== 'bear' && o.kind !== 'spider')) hungryFed(o);
         return 'eaten';
       } else {
         v = collideCircle(b, o.x, o.y, o.r, o.vx, o.vy);
@@ -2066,18 +2131,20 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     }
     if (G.brk) { var bo = G.brk; G.brk = null; b.vx *= 0.8; b.vy *= 0.8; breakObstacle(bo); }
     var cs = Math.hypot(b.vx, b.vy);
-    if (G.mow && spc() && G.state === 'roll' && (G.rkT || 0) > 0 && !G.air) {   /* rocket: constant thrust along the flight path until the fuel is gone */
+    if (((G.mow && spc()) || EXTRA.sup) && G.state === 'roll' && (G.rkT || 0) > 0 && !G.air) {   /* rocket: constant thrust along the flight path until the fuel is gone */
       G.rkT -= h; var rs = Math.hypot(b.vx, b.vy);
       if (rs > 5 && rs < 1280) { b.vx += b.vx / rs * 1120 * h; b.vy += b.vy / rs * 1120 * h; }
       if (Math.random() < h * 40) burst(b.x - b.vx / (rs || 1) * 8, b.y - b.vy / (rs || 1) * 8, '#ffb347', 1, 40, 0.35);
     }
-    var capS = MAX_SPEED * (G.zap ? (1.2 + 0.4 * (G.zapLv || 1)) * (spc() ? 2 : 1) : (G.mow && spc() ? 4.6 : 1.2)); if (cs > capS) { b.vx *= capS / cs; b.vy *= capS / cs; }
+    var capS = MAX_SPEED * (G.zap ? (1.2 + 0.4 * (G.zapLv || 1)) * (spc() ? 2 : 1) : ((G.mow && spc()) || EXTRA.sup ? 4.6 : 1.2)); if (EXTRA.sup) capS = Math.max(capS, MAX_SPEED * 4.6); if (cs > capS) { b.vx *= capS / cs; b.vy *= capS / cs; }
     if (hit > 80 && G.time - G.lastImpact > 0.06) { G.lastImpact = G.time; if (hitAnimal) sfx.boing(); else sfx.wall(hit); }
 
     var hx = L.hole.x - b.x, hy = L.hole.y - b.y, hd = Math.hypot(hx, hy);
+    var mgn = G.state === 'roll' && !G.air && supMagnet(b, h);
+    if (mgn) { G.rkT = 0; G.settleT = 0; }
     var spd = Math.hypot(b.vx, b.vy);
-    if (hd < HOLE_R) {
-      if (spd < SINK_SPEED || G.bh || HOLE_R > 20 || superOn()) return 'sink';
+    if (hd < HOLE_R + (mgn ? 3 : 0)) {
+      if (spd < SINK_SPEED || G.bh || HOLE_R > 20 || superOn() || EXTRA.sup) return 'sink';
       if (!G.fastFlag) { G.fastFlag = true; toast('Too fast to drop. Ease off.', 1.8); }
     } else if (hd < HOLE_R + 7 && spd < 200 && hd > 0) {
       b.vx += hx / hd * 520 * h; b.vy += hy / hd * 520 * h;
@@ -2097,7 +2164,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
       G.pinT = 0; G.pinX = b.x; G.pinY = b.y; G.pinned = false;
       slow = spd < (zg() ? SPC_STOP : STOP);
     }
-    if (slow) {
+    if (slow && !mgn) {
       G.settleT += h;
       if (spd >= STOP && !(zg() && MP.on && !MP.lbs)) { var easeK = Math.exp(-7 * h); b.vx *= easeK; b.vy *= easeK; }   /* a still-drifting ball glides to a halt instead of freezing on the spot */
       if (G.settleT >= G.SETTLE) { if (!(zg() && MP.on && !MP.lbs)) { b.vx = 0; b.vy = 0; } G.settleT = 0; return 'stop'; }
@@ -2212,7 +2279,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
       settleShot(); return;
     }
     if (r === 'eaten') {
-      var e = G.eater, hitSpider = e && e.kind === 'spider' && G.state === 'roll'; G.snare = null; G.ev.eaten++; var lost = losePoint(poisIdx(), 1); clearPois(poisIdx()); G.state = 'reset'; G.resetKind = 'eaten'; G.timer = 1.1; b.vx = 0; b.vy = 0; b.hidden = true;
+      var e = G.eater, hitSpider = !EXTRA.nom && e && e.kind === 'spider' && G.state === 'roll'; G.snare = null; G.ev.eaten++; var lost = losePoint(poisIdx(), 1); clearPois(poisIdx()); G.state = 'reset'; G.resetKind = 'eaten'; G.timer = 1.1; b.vx = 0; b.vy = 0; b.hidden = true;
       if (e) { e.pause = 1.4; e.vx = 0; e.vy = 0; chompFx(e); }
       burst(b.x, b.y, '#ffffff', 10, 80, 0.5);
       sfx.chomp();
@@ -2300,6 +2367,10 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     toast('The bird took your ball. Back to the start, shots kept.', 2.8);
   }
   function doReset() {
+    if (G.resetKind === 'nest' && G.birdEat) {
+      G.birdEat = false; G.resetKind = 'eaten'; G.ev.eaten++; var lost = losePoint(poisIdx(), 1); clearPois(poisIdx());
+      toast('The birds ate your ball.' + (lost ? ' -1 point.' : '') + ' Back to the start.', 2.6);
+    }
     if (G.resetKind === 'nest' && G.birdAway && !MP.on) { restartHole(); return; }
     var b = G.ball, k = G.resetKind, to = k === 'water' ? G.safe : ((k === 'pit' || k === 'eaten' || k === 'killed') ? G.tee : ((G.birdAway && MP.on) ? G.tee : (G.drop || G.tee)));
     var toSeat = (k === 'pit' || k === 'eaten' || k === 'killed' || (G.birdAway && MP.on && k === 'nest'));
@@ -2385,12 +2456,12 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     function fin(key, e) { if (G.deadAt >= e.t0) return; evAdd(e.pi, key, 1); }
     if (!hz || watching()) return;
     if (!b.hidden && (G.state === 'aim' || G.state === 'roll' || G.state === 'place')) {
-      if (hz.tor && !S.T) { tp = torNow(t); if (tp && Math.hypot(b.x - tp.x, b.y - tp.y) < 250 * tp.s) S.T = { t0: t, pi: pi }; }
-      if (hz.storm && !S.S) { tp = stormNow(t); if (tp && Math.hypot(b.x - tp.x, b.y - tp.y) < hz.storm.r * tp.s + 30) S.S = { t0: t, pi: pi }; }
+      if (!S.T) { tp = torNear(t, b.x, b.y); if (tp && Math.hypot(b.x - tp.x, b.y - tp.y) < 250 * tp.s) S.T = { t0: t, pi: pi }; }
+      if (!S.S) stormList(t).forEach(function (q) { if (!S.S && Math.hypot(b.x - q.x, b.y - q.y) < q.r * q.s + 30) S.S = { t0: t, pi: pi }; });
       if (hz.vents) for (i = 0; i < hz.vents.length; i++) { k = 'g' + i; if (S[k]) continue; v = hz.vents[i]; if (geyserState(v, t).s >= 1 && Math.hypot(b.x - v.x, b.y - v.y) < 130) S[k] = { t0: t, pi: pi }; }
     }
-    if (S.T && !torNow(t)) { fin('tor', S.T); delete S.T; }
-    if (S.S && !stormNow(t)) { fin('sto', S.S); delete S.S; }
+    if (S.T && !torList(t).length) { fin('tor', S.T); delete S.T; }
+    if (S.S && !stormList(t).length) { fin('sto', S.S); delete S.S; }
     if (hz.vents) for (i = 0; i < hz.vents.length; i++) { k = 'g' + i; if (S[k] && geyserState(hz.vents[i], t).s === 0) { fin('gey', S[k]); delete S[k]; } }
   }
   /* when a hole ends, hazards still passing count as survived by whoever was near them */
@@ -2414,21 +2485,27 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   }
   function magpieSteal(pi, mine) { return coinSteal(pi, 4, mine, 'magpie'); }
   function startBird() {
-    var b = G.ball, ang = Math.random() * 6.2832, away = Math.random() < BIRD_AWAY, fa = Math.random() * 6.2832;
+    var b = G.ball, ang = Math.random() * 6.2832, eat = EXTRA.nom && !EXTRA.ufo ? 1 : 0, away = !eat && Math.random() < BIRD_AWAY, fa = Math.random() * 6.2832;
     var d = away ? { x: b.x + Math.cos(fa) * 450, y: b.y + Math.sin(fa) * 450 } : pickDropSpot(b);
     var dx = d.x - b.x, dy = d.y - b.y, dl = Math.hypot(dx, dy) || 1;
     G.bird = {
-      aw: away ? 1 : 0, t: 0,
+      aw: away ? 1 : 0, t: 0, eat: eat,
       e: { x: b.x + Math.cos(ang) * 420, y: b.y + Math.sin(ang) * 420 },
       n: { x: b.x, y: b.y }, d: d,
       x: { x: d.x + dx / dl * 420, y: d.y + dy / dl * 420 }
     };
-    G.drop = d; G.birdAway = away; if (away) { evAdd(MP.on ? MP.me : 0, 'stolen', 1); magpieSteal(MP.on ? MP.me : 0, true); } G.timer = away ? 2.5 : 1.85; b.hidden = true;
-    if (away) sfx.magpie(); else sfx.bird(); toast(away ? 'A magpie is flying off with your ball!' : 'A bird snatched your ball!', 2.6);
+    G.drop = d; G.birdAway = away; if (away) { evAdd(MP.on ? MP.me : 0, 'stolen', 1); magpieSteal(MP.on ? MP.me : 0, true); } G.timer = away ? 2.5 : (eat ? 3.4 : 1.85); b.hidden = true; G.birdEat = !!eat;
+    if (away) sfx.magpie(); else sfx.bird(); toast(away ? 'A magpie is flying off with your ball!' : (eat ? 'The birds have your ball... and they look hungry!' : 'A bird snatched your ball!'), 2.6);
     if (MP.on) mpSend({ t: 'bird', b: G.bird, away: away ? 1 : 0 });
   }
   function birdPos(bi) {
     var t = bi.t, u, e, x, y, hx, hy, alt, vl, dl0;
+    if (bi.eat && t >= 1.85) {   /* drop it, come down beside it, peck, then leave full */
+      if (t < 2.5) { u = (t - 1.85) / 0.65; e = u * u * (3 - 2 * u); return { x: bi.d.x + 22 * e, y: bi.d.y - 22 * Math.sin(Math.PI * u), alt: 0.2 * (1 - e) + 0.35 * Math.sin(Math.PI * u), ang: Math.PI, down: 0 }; }
+      if (t < 3.3) return { x: bi.d.x + 22 - 7 * Math.abs(Math.sin((t - 2.5) * 11)), y: bi.d.y, alt: 0, ang: Math.PI, down: 1 };
+      u = Math.min(1, (t - 3.3) / 0.9); e = u * u;
+      return { x: lerp(bi.d.x + 22, bi.x.x, e), y: lerp(bi.d.y, bi.x.y, e), alt: Math.min(1, u * 1.5), ang: Math.atan2(bi.x.y - bi.d.y, bi.x.x - bi.d.x), down: 0 };
+    }
     if (bi.aw && t >= 0.75) {
       dl0 = Math.hypot(bi.d.x - bi.n.x, bi.d.y - bi.n.y) || 1; vl = dl0 / 1.1; hx = (bi.d.x - bi.n.x) / dl0; hy = (bi.d.y - bi.n.y) / dl0;
       u = (t - 0.75) / 1.1; e = u < 1 ? u * u * (3 - 2 * u) * 0 + u : u; alt = Math.min(1, 0.2 + 0.8 * Math.min(1, u * 1.3));
@@ -2490,7 +2567,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
 
   /* ---------- overlays ---------- */
-  var VERSION = 'Version 171';
+  var VERSION = 'Version 178';
   function setOverlay(html) {
     overlay.innerHTML = html + '<div class="ver corner">' + VERSION + '</div>';
     overlay.hidden = false;
@@ -2556,13 +2633,29 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     if (G.spaceQ === 1) { G.spaceQ = 2; G.rounds += 1; G.spChk = G.idx + ':' + G.rounds + ':' + G.spaceQ + ':' + (G.spLast ? 1 : 0); return 'Not everyone potted it, so space goes on. Another hole is added.'; }
     return '';
   }
+  /* dark mode: when a round ends, lift the darkness and show the whole course for a few seconds before the results card (tap to skip) */
+  var REVEAL_MS = 4000;
+  function revealing() { return !!(EXTRA.dark && G.reveal && G.reveal.L === G.L); }
+  function revealThen(fn) {
+    var v = G.reveal;
+    if (!EXTRA.dark) { fn(); return; }
+    if (v && v.L === G.L) { if (v.done) fn(); else v.fn = fn; return; }
+    v = G.reveal = { L: G.L, t0: performance.now(), fn: fn, done: false };
+    hideOverlay(); toast('The full course. Tap to continue.', REVEAL_MS / 1000 - 0.4);
+    setTimeout(function () { revealDone(v); }, REVEAL_MS);
+  }
+  function revealDone(v) {
+    if (!v || v.done || G.reveal !== v || G.L !== v.L || G.state !== 'between') return;
+    if (!overlay.hidden) { setTimeout(function () { revealDone(v); }, 800); return; }   /* a menu is open over the course: wait for it to close */
+    v.done = true; v.fn();
+  }
   function showResult(holed) {
     var spx = spaceCheck(holed), last = G.idx === G.rounds - 1;
     var title = holed ? (G.strokes === 1 ? 'Hole in one!' : 'Holed in ' + G.strokes) : 'Out of shots';
     var lr = lastRes(), cl = coinLine(lr.cg, lr.tg, lr.cw, lr.tw);
     var sub = (holed ? '+' + plural(lr.point, 'point') + ' (5 for potting' + (lr.bonus ? ' + ' + lr.bonus + ' for shots remaining' : '') + (lr.cp ? ' + ' + lr.cp + ' from coins' : '') + '). ' + G.strokes + ' of ' + G.L.limit + ' shots used.' : (lr.cp ? 'No finishing point, but +' + plural(lr.cp, 'point') + ' from coins. ' : 'No point this time. ') + 'The limit was ' + G.L.limit + ' shots.') + (cl ? '<br>' + cl : '');
     G.state = 'between';
-    setOverlay(
+    revealThen(function () { setOverlay(
       '<div class="card">' +
       '<span class="eyebrow">' + G.L.name + '</span>' +
       '<h3>' + title + '</h3>' +
@@ -2570,7 +2663,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
       '<div class="big">' + G.points + '<small>points so far</small></div>' +
       '<div class="actions"><button class="btn" type="button" data-act="' + (last ? 'scorecard' : 'next') + '">' + (last ? 'See scorecard' : 'Next hole') + '</button></div>' +
       '</div>'
-    );
+    ); });
   }
   function spCoinSum() {
     var g = 0, w = 0, tg = 0, tw = 0;
@@ -2578,15 +2671,20 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     if (!tg && !tw) return '';
     return '<div class="coinsum"><div><b>' + g + ' / ' + tg + '</b><span>Gold coins</span></div><div><b>' + w + ' / ' + tw + '</b><span>Glowing coins</span></div><div><b>' + (tg - g + tw - w) + '</b><span>Missed</span></div></div>';
   }
-  /* on the final scoreboard: pick a new number of holes before playing again, keeping the same lobby */
+  /* on the final scoreboard: change the game mode and the number of holes before playing again, keeping the same lobby */
   function lenHTML() {
-    var b = '';
-    [3, 5, 10].forEach(function (n) { b += '<button type="button" data-act="rounds" data-n="' + n + '" aria-pressed="' + (!G.customSel && G.rounds === n) + '">' + n + ' holes</button>'; });
+    var b = '', lbs = MODE === 'lbs', n0 = LB_SAVED || G.rounds, bots = '';
+    [3, 5, 10].forEach(function (n) { b += '<button type="button" data-act="rounds" data-n="' + n + '" aria-pressed="' + (!G.customSel && n0 === n) + '">' + n + ' holes</button>'; });
     b += '<button type="button" data-act="rounds" data-n="custom" aria-pressed="' + !!G.customSel + '">Custom</button>';
-    return '<button class="btn secondary" type="button" data-act="lenopen" aria-expanded="false">Change Game Length</button>' +
-      '<div id="lenBox" hidden><div class="seg" role="group" aria-label="Game length">' + b + '</div>' +
+    /* a solo game has nobody to race in Last Ball Standing, so offer computer players */
+    if (!MP.on) [1, 2, 3].forEach(function (n) { bots += '<button type="button" data-act="setbots" data-n="' + n + '" aria-pressed="' + (Math.max(1, BOT.n) === n) + '">' + n + '</button>'; });
+    return '<button class="btn secondary" type="button" data-act="lenopen" aria-expanded="false">Change Game Setup</button>' +
+      '<div id="lenBox" hidden><span class="eyebrow" style="margin-bottom:6px">Mode</span><div class="seg" role="group" aria-label="Game mode">' + modeBtns('setmode') + '</div>' +
+      '<div id="setLbs"' + (lbs ? '' : ' hidden') + '><p class="mpnote">Everyone shoots at once and the last ball into the hole is out. The number of stages depends on how many are playing. No pickups or coins.</p>' +
+      (MP.on ? '' : '<span class="eyebrow" style="margin-bottom:6px">Computer players</span><div class="seg" role="group" aria-label="Computer players">' + bots + '</div>') + '</div>' +
+      '<div id="setLen"' + (lbs ? ' hidden' : '') + '><span class="eyebrow" style="margin-bottom:6px">Holes</span><div class="seg" role="group" aria-label="Game length">' + b + '</div>' +
       '<div class="stepper" id="customRow"' + (G.customSel ? '' : ' hidden') + '><button type="button" data-act="cminus" aria-label="Fewer holes">−</button>' +
-      '<input id="customN" type="number" inputmode="numeric" min="1" max="30" value="' + G.custom + '" aria-label="Number of holes"><button type="button" data-act="cplus" aria-label="More holes">+</button><span>holes, 1 to 30</span></div>' +
+      '<input id="customN" type="number" inputmode="numeric" min="1" max="30" value="' + G.custom + '" aria-label="Number of holes"><button type="button" data-act="cplus" aria-label="More holes">+</button><span>holes, 1 to 30</span></div></div>' +
       '<p>Then tap Play again.</p></div>';
   }
   function showFinal() {
@@ -2619,7 +2717,15 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     var act = el.getAttribute('data-act');
     if (act === 'lenopen') {
       var lb = $('lenBox'); if (lb) { lb.hidden = !lb.hidden; el.setAttribute('aria-expanded', String(!lb.hidden)); }
+    } else if (act === 'setmode' || act === 'setbots') {
+      if (act === 'setmode') { MODE = el.getAttribute('data-n') === 'lbs' ? 'lbs' : 'turn'; try { localStorage.setItem('sg_mode', MODE); } catch (x) {} }
+      else { BOT.n = clamp(+el.getAttribute('data-n') || 1, 1, 3); saveBot(); }
+      var sb = overlay.querySelectorAll('[data-act="' + act + '"]');
+      for (var si = 0; si < sb.length; si++) sb[si].setAttribute('aria-pressed', String(sb[si] === el));
+      if ($('setLbs')) $('setLbs').hidden = MODE !== 'lbs';
+      if ($('setLen')) $('setLen').hidden = MODE === 'lbs';
     } else if (act === 'rounds' || act === 'cminus' || act === 'cplus') {
+      LB_SAVED = 0;   /* a new length picked here wins over the one remembered from before Last Ball Standing */
       if (act === 'rounds') {
         var nv = el.getAttribute('data-n');
         G.customSel = nv === 'custom';
@@ -2652,7 +2758,8 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
       if (act === 'mpmode') { saveBoxes(); showHostCard(); } else showMenu();
     } else if (act === 'start' || act === 'again') {
       if (MODE === 'lbs' && act === 'start' && BOT.n < 1) { showMenu(); return; }
-      if (BOT.n > 0 && act === 'start') startBotGame(); else startGame();
+      if (act === 'again' && MODE === 'lbs') { BOT.n = Math.max(1, BOT.n); startBotGame(); }
+      else if (BOT.n > 0 && act === 'start') startBotGame(); else startGame();
     } else if (act === 'next') {
       G.idx++; loadLevel(G.idx); G.state = 'place'; hideOverlay(); sfx.ui();
     } else if (act === 'scorecard') {
@@ -2738,12 +2845,14 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
       ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(12.4, -1.8, 0.9, 0, 6.2832); ctx.arc(12.4, 1.8, 0.9, 0, 6.2832); ctx.fill();
     }
   }
+  function birdChomp(bi) { if (bi.eat && !bi.ate && bi.t >= 3.0) { bi.ate = true; sfx.chomp(); burst(bi.d.x, bi.d.y, '#ffffff', 16, 90, 0.6); } }
   function drawBird() { drawBirdX(G.bird, G.birdAway, true); }
   function drawBirdX(bi, awayF, withBall) {
     if (!bi) return;
-    var p = birdPos(bi), alt = p.alt, sc = 1 + alt * 0.45, fl = 0.75 + 0.25 * Math.sin(bi.t * 28);
-    if (withBall && bi.t < (bi.aw ? 2.5 : 1.85)) {
-      var carried = bi.t >= 0.75, bx = bi.n.x, by = bi.n.y, bs = 1;
+    var p = birdPos(bi), alt = p.alt, sc = 1 + alt * 0.45, fl = p.down ? 0.5 : 0.75 + 0.25 * Math.sin(bi.t * 28);
+    if (withBall && bi.t < (bi.aw ? 2.5 : (bi.eat ? 3.0 : 1.85))) {
+      var carried = bi.t >= 0.75 && !(bi.eat && bi.t >= 1.85), bx = bi.n.x, by = bi.n.y, bs = 1;
+      if (bi.eat && bi.t >= 1.85) { bx = bi.d.x; by = bi.d.y; }
       if (carried) { bx = p.x; by = p.y + 4 * sc; bs = 1 + alt * 0.3; }
       ctx.fillStyle = 'rgba(0,0,0,0.3)';
       ctx.beginPath(); ctx.ellipse((carried ? bx + alt * 16 : bx) + 1.5, (carried ? by + alt * 22 : by) + 2.5, R * 0.9, R * 0.7, 0, 0, 6.2832); ctx.fill();
@@ -2752,6 +2861,16 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
       ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(bx, by, R * bs, 0, 6.2832); ctx.fill();
       ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(0,0,0,0.28)'; ctx.stroke();
     }
+    if (bi.eat && bi.t >= 1.2) {   /* a hungry friend joins in from the other side */
+      var j = Math.min(1, (bi.t - 1.2) / 1.3), m = { x: 2 * bi.d.x - p.x, y: p.y, alt: p.alt, ang: Math.PI - p.ang, down: p.down };
+      if (bi.t < 2.5) { m.x = lerp(bi.d.x - 260, bi.d.x - 22, j); m.y = lerp(bi.d.y - 180, bi.d.y, j); m.alt = 1 - j; m.ang = 0.6; m.down = 0; }
+      else if (bi.t >= 3.3) { m.ang = Math.atan2(p.y - bi.d.y, bi.d.x - p.x); }
+      birdDraw1(m, m.down ? 0.5 : fl, false);
+    }
+    birdDraw1(p, fl, awayF);
+  }
+  function birdDraw1(p, fl, awayF) {
+    var alt = p.alt, sc = 1 + alt * 0.45;
     ctx.save();
     ctx.translate(p.x + alt * 16, p.y + alt * 22); ctx.rotate(p.ang); ctx.scale(sc * 0.9, sc * 0.9);
     ctx.globalAlpha = 0.28;
@@ -3457,6 +3576,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   }
   function drawObstacleRaw(o, t) {
     var k = o.kind, i;
+    if (k === 'saucer') { drawSaucer(o, t); return; }
     if (k === 'rock') {
       var s = o.vr / 12;
       ctx.fillStyle = 'rgba(0,0,0,0.28)'; rockPath(o, 1, 2 + s * 0.4, 3 + s * 0.6); ctx.fill();
@@ -3807,12 +3927,12 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
       else if (o.kind === 'crate') c.crates.push(o);
       else if (o.kind === 'web') c.webs.push(o);
       else if (o.kind === 'croc' || o.kind === 'bear' || o.kind === 'spider') c.eat.push(o);
-      else c.circ.push(o);
+      else if (o.kind !== 'saucer') c.circ.push(o);
     }
     for (i = 0; i < (L.coins || []).length; i++) if (!L.coins[i].got && !L.coins[i].crate) c.coins.push(L.coins[i]);
     c.picks = L.pk ? L.pk.slice() : [];
     c.opp = c.zapR ? oppBalls().filter(function (q) { return !q.air; }) : [];
-    var hz = L.hz; c.timed = !!(hz && (hz.lanes.length || hz.tide || hz.vents.length || hz.tor || hz.crabs.length));
+    var hz = L.hz; c.timed = !!(hz && (hz.lanes.length || hz.tide || hz.vents.length || hz.tor || hz.crabs.length || EXTRA.stm));
     return c;
   }
   /* the real ball physics, run ahead of time on a copy of the ball. Mirrors physics() and the hazard rules, using the game's own clock. */
@@ -3824,13 +3944,13 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     for (step = 0; step < MAXS; step++) {
       if (tOn) t = t0 + tAdd + step * h;
       ci = cellOf(L, b.x, b.y); tid = L.terr[ci];
-      if (!gh && puddleAt(L, b.x, b.y, 1)) { r.fate = 'water'; break; }
-      tid = puddleAt(L, b.x, b.y, 2) ? T_MUD : (tid === T_MUD ? 0 : tid);
+      if (!gh && wetKill(L, b.x, b.y)) { r.fate = 'water'; break; }
+      tid = mudAt(L, b.x, b.y) ? T_MUD : (tid === T_MUD ? 0 : tid);
       if (gh) tid = 0; else if (ctx.mow && tid === T_LONG) tid = 0;
-      if (!gh) for (i = 0; i < L.zones.length; i++) { z = L.zones[i]; if (Math.abs(b.x - z.x - z.w / 2) < z.w && Math.abs(b.y - z.y - z.h / 2) < z.h && inEllipse(z, b.x, b.y, 0.82)) { r.fate = z.type === 'pit' || z.type === 'nest' ? z.type : 'water'; break; } }
+      if (!gh) for (i = 0; i < L.zones.length; i++) { z = L.zones[i]; if (!(EXTRA.sup && z.type === 'pit') && Math.abs(b.x - z.x - z.w / 2) < z.w && Math.abs(b.y - z.y - z.h / 2) < z.h && inEllipse(z, b.x, b.y, 0.82)) { r.fate = z.type === 'pit' || z.type === 'nest' ? z.type : 'water'; break; } }
       if (r.fate) break;
       wx = 0; wy = 0;
-      if (!gh && L.wd[ci] >= 0 && tid !== T_MUD) { a = L.wa[ci]; wx = Math.cos(a) * L.wf[ci]; wy = Math.sin(a) * L.wf[ci]; }
+      if (!gh && !EXTRA.sup && L.wd[ci] >= 0 && tid !== T_MUD) { a = L.wa[ci]; wx = Math.cos(a) * L.wf[ci]; wy = Math.sin(a) * L.wf[ci]; }
       T = terrOf(L, tid); sp = Math.hypot(b.vx, b.vy);
       if (sp > 0) { ns = sp * Math.exp(-T.drag * h) - T.fr * h; if (ns < 0) ns = 0; k = ns / sp; b.vx *= k; b.vy *= k; }
       b.vx += wx * h; b.vy += wy * h; b.x += b.vx * h; b.y += b.vy * h;
@@ -3838,7 +3958,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
       if (hit > 80) r.hits++;
       /* obstacles */
       for (i = 0; i < ctx.circ.length; i++) {
-        o = ctx.circ[i]; if ((gh || ctx.rv) && isAnimal(o)) continue;
+        o = ctx.circ[i]; if ((gh || ctx.rv || EXTRA.sup) && isAnimal(o)) continue;
         if (Math.abs(b.x - o.x) > o.reach + R + 2 || Math.abs(b.y - o.y) > o.reach + R + 2) continue;
         v = collideCircle(b, o.x, o.y, o.r, 0, 0); if (v > hit) hit = v;
         if (v > 0 && o.kind === 'hedgehog' && Math.hypot(b.vx, b.vy) > 30) { r.fate = 'stuck'; }
@@ -3859,7 +3979,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
         }
         for (i = 0; i < ctx.webs.length; i++) { o = ctx.webs[i]; if (Math.hypot(b.x - o.x, b.y - o.y) < o.r - 3) { r.fate = 'snared'; r.x = o.x; r.y = o.y; break; } }
         if (r.fate) break;
-        for (i = 0; i < ctx.eat.length; i++) { o = ctx.eat[i]; d = Math.hypot(b.x - o.x, b.y - o.y) - o.r - R; if (d < r.em) r.em = d; if (d < 2 + 18) { r.fate = 'eaten'; break; } }
+        for (i = 0; !EXTRA.sup && i < ctx.eat.length; i++) { o = ctx.eat[i]; d = Math.hypot(b.x - o.x, b.y - o.y) - o.r - R; if (d < r.em) r.em = d; if (d < 2 + 18) { r.fate = 'eaten'; break; } }
         if (r.fate) break;
       }
       /* coins, pickups, opponents the zap or rocket would hit */
@@ -3895,15 +4015,17 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
         if (hz.crabs.length && crabNear(hz, b, t, 36)) { r.fate = 'crab'; break; }
         for (i = 0; i < hz.vents.length; i++) { st = geyserState(hz.vents[i], t); if (st.s === 2 && Math.hypot(b.x - hz.vents[i].x, b.y - hz.vents[i].y) < 46 + 0.02 * Math.hypot(b.vx, b.vy)) { r.fate = 'launch'; break; } }
         if (r.fate) break;
-        if (hz.tor) {
-          tp = pathPos(hz.tor, t, true);
+        var tds = torDefs(), sds, ti;
+        for (ti = 0; ti < tds.length && !r.fate; ti++) {
+          tp = pathPos(tds[ti], t, true);
           if (tp) {
             d = Math.hypot(tp.x - b.x, tp.y - b.y);
             if (d < 230 * tp.s) { a = Math.atan2(tp.y - b.y, tp.x - b.x); sp = 40 + 330 * Math.pow(1 - d / (230 * tp.s), 1.3); u = Math.min(1, h * 3.5); b.vx += (Math.cos(a) * sp + Math.cos(a + 1.57) * sp * 0.5 - b.vx) * u; b.vy += (Math.sin(a) * sp + Math.sin(a + 1.57) * sp * 0.5 - b.vy) * u; }
-            if (d < 58 * tp.s) { r.fate = 'tornado'; break; }
+            if (d < 58 * tp.s) r.fate = 'tornado';
           }
         }
-        if (hz.storm && (step & 7) === 0) { sc = pathPos(hz.storm, t, false); if (sc && Math.hypot(b.x - sc.x, b.y - sc.y) < hz.storm.r * sc.s) r.storm++; }
+        if (r.fate) break;
+        if ((step & 7) === 0) { sds = stormDefs(); for (ti = 0; ti < sds.length; ti++) { sc = pathPos(sds[ti], t, false); if (sc && Math.hypot(b.x - sc.x, b.y - sc.y) < sds[ti].r * sc.s) { r.storm++; break; } } }
         if (L.met) for (i = 0; i < L.met.length; i++) { q = metPos(L.met[i], t); if (Math.hypot(b.x - q.x, b.y - q.y) < L.met[i].r + 9) { r.fate = 'meteor'; break; } }
         if (r.fate) break;
         sp = Math.hypot(b.vx, b.vy);
@@ -3949,10 +4071,13 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     if (r.jump && lv.bonus > 0) sc -= 10;
     return sc;
   }
+  var SUP_T = 6, SUP_DRAG = 0.35;   /* Supercharged: seconds of thrust, and how little the ball slows */
+  function superShot(sp) { return Math.min(sp * 1.9 + 120, MAX_SPEED * 2.3) * 2; }
   function botShotSpeed(power, pf, pw) {
     var sp = (24 + (MAX_SPEED - 24) * Math.pow(power, 1.5)) * pf;
     if (pw.l > 0) { var zl2 = pw.zl || 1; sp = Math.min(sp * (1 + 0.4 * zl2) + 60 * zl2, MAX_SPEED * (1 + 0.5 * zl2)); if (spc()) sp *= 2; }
     if (pw.m > 0 && spc()) sp = Math.min(sp * 1.5 + 40, MAX_SPEED * 1.7) * 2;
+    else if (EXTRA.sup) sp = superShot(sp);
     return sp;
   }
   /* judge a lot of shots on the real physics, favour the one that scores best by a safe margin, wait out moving hazards, then add human error */
@@ -4082,7 +4207,8 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   function mpPips(i) {
     var M = MP.M, lim = G.L && G.L.limit, used, left, k, h = '';
     if (!M || !lim) return '';
-    used = i === REAL() ? G.strokes : (M.strokes[i] | 0); if (i === MP.turn && i !== REAL() && G.state === 'roll' && !(M.bk && M.bk[i] > 0)) used += 1;   /* their shot is on its way */
+    /* G.strokes belongs to whoever's turn it is (not to this device's player), so only that chip reads it; the rest read the match record */
+    used = (i === MP.turn && G.state !== 'between' && !MP.over) ? G.strokes : (M.strokes[i] | 0);
     used = clamp(used, 0, lim); left = lim - used;
     for (k = 0; k < lim; k++) h += '<i class="' + (k < used ? 'u' : '') + '"></i>';
     return '<span class="mp" title="' + used + ' shot' + (used === 1 ? '' : 's') + ' taken, ' + left + ' left">' + h + '</span>';
@@ -4147,14 +4273,14 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   /* a waiting ball carried through the air (tornado, bird): it flies to a landing spot, or off the map and back to its start */
   function oppFly(p, ex, ey, dur, kill, opt) {
     opt = opt || {};
-    p.air = { sx: p.x, sy: p.y, ex: ex, ey: ey, t: 0, dur: dur, kill: kill || null, hold: opt.hold || 0, sm: opt.sm ? 1 : 0, arc: opt.arc === undefined ? 1 : opt.arc, lv: opt.lv || null };
+    p.air = { sx: p.x, sy: p.y, ex: ex, ey: ey, t: 0, dur: dur, kill: kill || null, hold: opt.hold || 0, sm: opt.sm ? 1 : 0, arc: opt.arc === undefined ? 1 : opt.arc, lv: opt.lv || null, eat: opt.eat || 0 };
     p.av = { t: 0, dur: dur, hold: p.air.hold, arc: p.air.arc }; p.vx = 0; p.vy = 0;
     if (MP.on) mpSend({ t: 'hz', k: 'oair', p: p.idx, dur: dur, hold: p.air.hold, arc: p.air.arc });
   }
   /* a bird (or magpie) fetching a waiting player's ball: shown on every screen */
-  function oppBird(p, away, dest) {
+  function oppBird(p, away, dest, eat) {
     var ang = Math.random() * 6.2832, dx = dest.x - p.x, dy = dest.y - p.y, dl = Math.hypot(dx, dy) || 1, bi = {
-      t: 0, e: { x: p.x + Math.cos(ang) * 420, y: p.y + Math.sin(ang) * 420 }, n: { x: p.x, y: p.y }, d: dest, x: { x: dest.x + dx / dl * 420, y: dest.y + dy / dl * 420 }, aw: away ? 1 : 0
+      t: 0, e: { x: p.x + Math.cos(ang) * 420, y: p.y + Math.sin(ang) * 420 }, n: { x: p.x, y: p.y }, d: dest, x: { x: dest.x + dx / dl * 420, y: dest.y + dy / dl * 420 }, aw: away ? 1 : 0, eat: eat ? 1 : 0
     };
     (G.obirds = G.obirds || []).push(bi);
     if (MP.on) mpSend({ t: 'bird', b: bi, away: away ? 1 : 0, p: p.idx });
@@ -4182,7 +4308,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
       if (G.time - (p.landAt || -9) < 0.7 && sp < 140) sp = 140;   /* touching down on another ramp chains straight into the next jump */
       if (sp >= 40 && !p.air) for (i = 0; i < hz.ramps.length; i++) {
         d = hz.ramps[i]; if (d.fly || Math.hypot(p.x - d.x, p.y - d.y) > 30 || G.time - d.cd < 0.8) continue;
-        if (d.lx !== undefined && d.lx !== null) { x = d.lx; y = d.ly; } else { spot = landSpot(p.x, p.y, d.ang, 170 + 130 * Math.min(1, sp / MAX_SPEED)); if (!spot) continue; x = spot.x; y = spot.y; }
+        if (d.lx !== undefined && d.lx !== null) { x = d.lx; y = d.ly; } else { spot = landSpot(p.x, p.y, d.ang, 170 + 130 * Math.min(1, sp / MAX_SPEED)); if (!spot) continue; x = spot.x; y = spot.y; } spot = rampScatter(d, x, y); x = spot.x; y = spot.y;
         d.cd = G.time;
         oppFly(p, x, y, Math.max(0.6, Math.hypot(x - p.x, y - p.y) / 360), null, { arc: 2.2, lv: [Math.cos(d.ang) * Math.min(sp, 260) * 0.4, Math.sin(d.ang) * Math.min(sp, 260) * 0.4] });
         sfx.ramp(); burst(p.x, p.y, '#ffffff', 8, 80, 0.4);
@@ -4201,10 +4327,10 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
       if (cn2) { crabGrab(hz, cn2.i, cn2.cs, t); oppHome(p, 'A crab dragged a ball into the sand and it went back to its start.'); sfx.snap(); sfx.dig(); return true; }
       for (i = 0; i < hz.vents.length; i++) {
         st = geyserState(hz.vents[i], t);
-        if (st.s === 2 && Math.hypot(p.x - hz.vents[i].x, p.y - hz.vents[i].y) < 40) { if (!p.air) { oppFly(p, p.x + (Math.random() - 0.5) * 40, p.y - 260, 1.1, 'A geyser blasted ' + pname(p.idx) + "'s ball out of the level! Back to its start.", { arc: 1.4 }); sfx.boom(); oppSay(pname(p.idx) + "'s ball was launched by a geyser!", 2.2); } return true; }
+        if (!EXTRA.sup && st.s === 2 && Math.hypot(p.x - hz.vents[i].x, p.y - hz.vents[i].y) < 40) { if (!p.air) { oppFly(p, p.x + (Math.random() - 0.5) * 40, p.y - 260, 1.1, 'A geyser blasted ' + pname(p.idx) + "'s ball out of the level! Back to its start.", { arc: 1.4 }); sfx.boom(); oppSay(pname(p.idx) + "'s ball was launched by a geyser!", 2.2); } return true; }
       }
-      tp = torNow(t);
-      if (tp) {
+      tp = torNear(t, p.x, p.y);
+      if (tp && !EXTRA.sup) {
         d = Math.hypot(tp.x - p.x, tp.y - p.y);
         if (d < 230 * tp.s) {
           a = Math.atan2(tp.y - p.y, tp.x - p.x); sp = 40 + 330 * Math.pow(1 - d / (230 * tp.s), 1.3); k = Math.min(1, dt * 3.5);
@@ -4223,7 +4349,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
       }
       for (i = 0; i < hz.strikes.length; i++) {
         o = hz.strikes[i];
-        if (o.done && !o.oppChk) { o.oppChk = true; if (Math.hypot(p.x - o.x, p.y - o.y) < 28) { oppHome(p, 'A ball was struck by lightning!'); return true; } }
+        if (o.done && !o.oppChk) { o.oppChk = true; if (!EXTRA.sup && Math.hypot(p.x - o.x, p.y - o.y) < 28) { oppHome(p, 'A ball was struck by lightning!'); return true; } }
       }
     }
     if (!p.rave && Math.hypot(p.vx, p.vy) <= 45) {
@@ -4246,8 +4372,10 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     for (i = 0; i < G.obs.length; i++) {
       o = G.obs[i];
       if (o.fly || o.kind === 'bat' || o.kind === 'cat') continue;
+      if (o.kind === 'saucer') { if (!watching() && !G.ufo && !p.air && !p.ghost && !p.rave && G.time >= (o.ufoCd || 0) && Math.hypot(p.x - o.x, p.y - o.y) < ufoR(o) + UFO_PAD) { o.ufoCd = G.time + 14; oppUfo(p, true, o); return true; } continue; }
       if (p.rave && isAnimal(o)) continue;
       if (Math.abs(p.x - o.x) > o.reach + R + 2 || Math.abs(p.y - o.y) > o.reach + R + 2) continue;
+      if (EXTRA.sup && isAnimal(o) && o.kind !== 'saucer') { if (!watching() && Math.hypot(p.x - o.x, p.y - o.y) < o.r + R + 2) supFling(o, p); continue; }
       if (o.kind === 'fan') {
         for (q = 0; q < 2; q++) { ang = o.ang + q * 1.5708; ca = Math.cos(ang) * o.arm; sa = Math.sin(ang) * o.arm; collideSegMoving(p, o.x - ca, o.y - sa, o.x + ca, o.y + sa, o.bw, o.x, o.y, o.om, FAN_PW); }
       } else if (o.kind === 'log') {
@@ -4257,14 +4385,14 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
         if (v > 0) { p.vx *= 0.8; p.vy *= 0.8; G.oppBy = p; breakObstacle(o, false, undefined, true); G.oppBy = null; return false; }
       } else if (o.kind === 'web') {
         continue;
-      } else if (o.kind === 'hedgehog' && !p.ghost && !p.stick && G.time > (p.stickCd || 0) && Math.hypot(p.x - o.x, p.y - o.y) < o.r + R + 1) {
+      } else if (o.kind === 'hedgehog' && !EXTRA.nom && !p.ghost && !p.stick && G.time > (p.stickCd || 0) && Math.hypot(p.x - o.x, p.y - o.y) < o.r + R + 1) {
         sfx.spike(); p.stick = { o: o, t: 2.4 + Math.random() * 0.8, ox: p.x - o.x, oy: p.y - o.y }; p.stickCd = G.time + 5.5; p.vx = 0; p.vy = 0; burst(p.x, p.y, '#a8825a', 6, 40, 0.4);
         oppSay(pname(p.idx) + "'s ball stuck to a hedgehog!", 1.8);
-      } else if ((o.kind === 'croc' || o.kind === 'bear' || o.kind === 'spider' || (G.hungry && isAnimal(o))) && Math.hypot(p.x - o.x, p.y - o.y) < o.r + R + 2) {
-        if (G.hungry && o.kind !== 'croc' && o.kind !== 'bear' && o.kind !== 'spider') hungryFed(o);
+      } else if ((o.kind === 'croc' || o.kind === 'bear' || o.kind === 'spider' || (hungryOn() && isAnimal(o))) && Math.hypot(p.x - o.x, p.y - o.y) < o.r + R + 2) {
+        if (EXTRA.nom || (hungryOn() && o.kind !== 'croc' && o.kind !== 'bear' && o.kind !== 'spider')) hungryFed(o);
         o.pause = 1.4; o.vx = 0; o.vy = 0; chompFx(o); sfx.chomp();
         var lost2 = losePoint(p.idx, 1); oppHome(p, null); oppSay((o.kind === 'bear' ? 'The polar bear' : (o.kind === 'spider' ? 'The spider' : 'The ' + o.kind)) + ' ate ' + pname(p.idx) + "'s ball" + (lost2 ? ' (-1 point)' : '') + '. Back to its start.', 2.6);
-        if (o.kind === 'spider') breakObstacle(o);
+        if (o.kind === 'spider' && !EXTRA.nom) breakObstacle(o);
         return true;
       } else {
         v = collideCircle(p, o.x, o.y, o.r, o.vx || 0, o.vy || 0);
@@ -4286,6 +4414,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
       var A = p.air; if (A.hold > 0) { A.hold -= dt; return; }
       A.t += dt; k = Math.min(1, A.t / A.dur); if (A.sm) k = k * k * (3 - 2 * k);
       p.x = A.sx + (A.ex - A.sx) * k; p.y = A.sy + (A.ey - A.sy) * k;
+      if (k >= 1 && A.eat > 0) { A.eat -= dt; return; }
       if (k >= 1) { p.air = null; p.landAt = G.time; if (A.kill) { oppHome(p, null); oppSay(A.kill, 2.6); } else { p.rx = p.x; p.ry = p.y; p.vx = A.lv ? A.lv[0] : 0; p.vy = A.lv ? A.lv[1] : 0; p.safe = { x: p.x, y: p.y }; burst(p.x, p.y, '#d8c9a0', 8, 60, 0.4); } }
       return;
     }
@@ -4315,32 +4444,36 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     n = Math.max(1, Math.ceil(dt / (1 / 240))); h = dt / n;
     for (i = 0; i < n; i++) {
       ci = cellOf(L, p.x, p.y); tid = L.terr[ci];
-      tid = puddleAt(L, p.x, p.y, 2) ? T_MUD : (tid === T_MUD ? 0 : tid);
+      tid = mudAt(L, p.x, p.y) ? T_MUD : (tid === T_MUD ? 0 : tid);
       wx = 0; wy = 0;
-      if (!p.ghost && L.wd[ci] >= 0 && tid !== T_MUD && !puddleAt(L, p.x, p.y, 1)) { a2 = L.wa[ci]; wx = Math.cos(a2) * L.wf[ci]; wy = Math.sin(a2) * L.wf[ci]; }
+      if (!p.ghost && !EXTRA.sup && L.wd[ci] >= 0 && tid !== T_MUD && !puddleAt(L, p.x, p.y, 1)) { a2 = L.wa[ci]; wx = Math.cos(a2) * L.wf[ci]; wy = Math.sin(a2) * L.wf[ci]; }
       sp = Math.hypot(p.vx, p.vy);
+      var mg2 = sp > 0.01 && supMagnet(p, h); if (mg2) p.rkT = 0;
       if (sp <= 0.01 && wx === 0 && wy === 0) break;
       T = terrOf(L, tid);
-      if (sp > 0) { var ns = sp * Math.exp(-T.drag * h) - T.fr * h; if (ns < 0) ns = 0; k = ns / sp; p.vx *= k; p.vy *= k; }
+      var sk3 = EXTRA.sup && p.local ? SUP_DRAG : 1;
+      if (sp > 0) { var ns = sp * Math.exp(-T.drag * sk3 * h) - T.fr * sk3 * h; if (ns < 0) ns = 0; k = ns / sp; p.vx *= k; p.vy *= k; }
+      if (p.rkT > 0 && p.local) { p.rkT -= h; if (sp > 5 && sp < 1280) { p.vx += p.vx / sp * 1120 * h; p.vy += p.vy / sp * 1120 * h; } }
       p.vx += wx * h; p.vy += wy * h;
-      if (sp < STOP && wx === 0 && wy === 0 && Math.hypot(p.vx, p.vy) < STOP) { p.vx = 0; p.vy = 0; p.safe = { x: p.x, y: p.y }; break; }
+      if (!mg2 && sp < STOP && wx === 0 && wy === 0 && Math.hypot(p.vx, p.vy) < STOP) { p.vx = 0; p.vy = 0; p.safe = { x: p.x, y: p.y }; break; }
       nx = p.x + p.vx * h; ny = p.y + p.vy * h;
       p.x = nx; p.y = ny; collideGrid(p); /* the same walls the shooter hits: grid, corner fillets, and the curved wall behind the tee */
-      if (!bhVoidAt(p.x, p.y) && (puddleAt(L, p.x, p.y, 1) || L.water[cellOf(L, p.x, p.y)])) {
+      if (!EXTRA.stm && !EXTRA.sup && !bhVoidAt(p.x, p.y) && (puddleAt(L, p.x, p.y, 1) || L.water[cellOf(L, p.x, p.y)])) {
         if (L.bio.id === 'volcano') oppHome(p, 'A ball fell in the lava and went back to its start.'); else oppRevert(p);
         return;
       }
       if (Math.hypot(p.x - L.hole.x, p.y - L.hole.y) < R + 8) { oppSink(p); return; }
       for (z = 0; z < L.zones.length; z++) {
         if (L.zones[z].type === 'nest' && inEllipse(L.zones[z], p.x, p.y, 0.82) && !bhVoidAt(p.x, p.y)) {
-          var away = Math.random() < BIRD_AWAY, dd2, fa = Math.random() * 6.2832;
+          var eat2 = EXTRA.nom && !EXTRA.ufo, away = !eat2 && Math.random() < BIRD_AWAY, dd2, fa = Math.random() * 6.2832;
           p.vx = 0; p.vy = 0;
           if (away) { sfx.magpie(); magpieSteal(p.idx, false); var fx2 = p.x + Math.cos(fa) * 450, fy2 = p.y + Math.sin(fa) * 450; oppBird(p, true, { x: fx2, y: fy2 }); oppFly(p, p.x + Math.cos(fa) * 900, p.y + Math.sin(fa) * 900, 1.8, 'A magpie flew off with ' + pname(p.idx) + "'s ball. Back to its start.", { hold: 0.75, arc: 0.6 }); oppSay('A magpie is flying off with ' + pname(p.idx) + "'s ball!", 2.6); }
+          else if (eat2) { sfx.bird(); dd2 = pickDropSpot(p); oppBird(p, false, dd2, 1); losePoint(p.idx, 1); oppFly(p, dd2.x, dd2.y, 1.1, 'The birds ate ' + pname(p.idx) + "'s ball! -1 point.", { hold: 0.75, sm: 1, arc: 0.6, eat: 1.3 }); oppSay('The birds have ' + pname(p.idx) + "'s ball... and they look hungry!", 2.6); }
           else { sfx.bird(); dd2 = pickDropSpot(p); oppBird(p, false, dd2); oppFly(p, dd2.x, dd2.y, 1.1, null, { hold: 0.75, sm: 1, arc: 0.6 }); oppSay('A bird snatched ' + pname(p.idx) + "'s ball!", 2.6); }
           return;
         }
       }
-      for (z = 0; z < L.zones.length; z++) { if (L.zones[z].type === 'pit' && !bhVoidAt(p.x, p.y) && Math.hypot(p.x - (L.zones[z].x + L.zones[z].w / 2), p.y - (L.zones[z].y + L.zones[z].h / 2)) < L.zones[z].w / 2) { oppHome(p, 'A ball fell down a pit and went back to its start.'); return; } }
+      for (z = 0; z < L.zones.length; z++) { if (!EXTRA.sup && L.zones[z].type === 'pit' && !bhVoidAt(p.x, p.y) && Math.hypot(p.x - (L.zones[z].x + L.zones[z].w / 2), p.y - (L.zones[z].y + L.zones[z].h / 2)) < L.zones[z].w / 2) { oppHome(p, 'A ball fell down a pit and went back to its start.'); return; } }
     }
     if (inWall(p)) settleBall(p);
     oppCoin(p);
@@ -4507,11 +4640,11 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     setOverlay('<div class="card"><h3>' + (won ? 'You win!' : pname(winner) + ' wins') + '</h3><p>' + (won ? 'Everyone else left or stopped playing, so the game goes to you.' : 'The other players left or stopped playing.') + '</p><div class="actions">' +
       (MP.host ? '<button class="btn" type="button" data-act="mpagain">Play again</button>' : '<p>Waiting for the host…</p>') + '<button class="btn secondary" type="button" data-act="menu">Leave game</button></div></div>');
   }
-  function animalPack() { var a = [], i, ob; for (i = 0; i < G.obs.length; i++) { ob = G.obs[i]; if (isAnimal(ob)) a.push([r1(ob.x), r1(ob.y), Math.round((ob.kind === 'snake' ? ob.hd : ob.face) * 100) / 100, Math.round((ob.gs || 1) * 100) / 100, ob.pop ? Math.round(clamp((G.time - ob.pop.t0) / ob.pop.dur, 0, 1) * 100) / 100 : -1]); } return a; }
+  function animalPack() { var a = [], i, ob; for (i = 0; i < G.obs.length; i++) { ob = G.obs[i]; if (isAnimal(ob)) a.push([r1(ob.x), r1(ob.y), Math.round((ob.kind === 'snake' ? ob.hd : ob.face) * 100) / 100, Math.round((ob.gs || 1) * 100) / 100, ob.pop ? Math.round(clamp((G.time - ob.pop.t0) / ob.pop.dur, 0, 1) * 100) / 100 : -1, ob.ate | 0]); } return a; }
   function animalApply(a) {
     var i, k = 0, o;
     if (!Array.isArray(a)) return;
-    for (i = 0; i < G.obs.length; i++) { o = G.obs[i]; if (isAnimal(o)) { if (!a[k]) break; if (isFinite(a[k][0]) && isFinite(a[k][1])) { o.tx = +a[k][0]; o.ty = +a[k][1]; o.face = +a[k][2] || 0; o.hd = o.face; if (a[k][3] > 1.01 && a[k][3] < 5) { o.r0 = o.r0 || o.r; o.gs = +a[k][3]; o.r = o.r0 * o.gs; } if (a[k][4] >= 0) { if (!o.pop) o.pop = { t0: G.time - a[k][4] * 2.4, dur: 2.4 }; } else if (o.pop && o.pop.t0 < G.time - 0.5) o.pop = null; } k++; } }
+    for (i = 0; i < G.obs.length; i++) { o = G.obs[i]; if (isAnimal(o)) { if (!a[k]) break; if (isFinite(a[k][0]) && isFinite(a[k][1])) { o.tx = +a[k][0]; o.ty = +a[k][1]; o.face = +a[k][2] || 0; o.hd = o.face; o.ate = a[k][5] | 0; if (a[k][3] > 1.01 && a[k][3] < 5) { o.r0 = o.r0 || o.r; o.gs = +a[k][3]; o.r = o.r0 * o.gs; } if (a[k][4] >= 0) { if (!o.pop) o.pop = { t0: G.time - a[k][4] * 2.4, dur: 2.4 }; } else if (o.pop && o.pop.t0 < G.time - 0.5) o.pop = null; } k++; } }
   }
   function mpApplyTurn(M, res) {
     var i;
@@ -4544,7 +4677,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     var sg = 0, sw = 0, ct = coinTotals(G.L), cl;
     for (var q = 0; q < MP.n; q++) { sg += (M.cg || [])[q] | 0; sw += (M.cw || [])[q] | 0; }
     cl = coinLine(sg, ct.tg, sw, ct.tw);
-    setOverlay('<div class="card"><span class="eyebrow">' + G.L.name + '</span><h3>' + (M.first < 0 ? 'No points' : (M.first === REAL() ? 'You potted first' : pname(M.first) + ' potted first')) + '</h3><p>' + mpLine(M) + (cl ? '<br>' + cl : '') + (spx ? '<br><b>' + spx + '</b>' : '') + '</p><div class="big" style="font-size:' + (MP.n > 2 ? 18 : 30) + 'px">' + mpScoreLine() + '</div><div class="actions">' + btn + '</div></div>');
+    revealThen(function () { setOverlay('<div class="card"><span class="eyebrow">' + G.L.name + '</span><h3>' + (M.first < 0 ? 'No points' : (M.first === REAL() ? 'You potted first' : pname(M.first) + ' potted first')) + '</h3><p>' + mpLine(M) + (cl ? '<br>' + cl : '') + (spx ? '<br><b>' + spx + '</b>' : '') + '</p><div class="big" style="font-size:' + (MP.n > 2 ? 18 : 30) + 'px">' + mpScoreLine() + '</div><div class="actions">' + btn + '</div></div>'); });
   }
 
   /* ---------- champion podium: used by every game mode ----------
@@ -4720,14 +4853,14 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
         var out = hist.indexOf(j); return { i: j, name: podiumName(j), sub: k === 0 ? 'Champion' : (k === 1 ? 'Runner-up' : 'Out in stage ' + (out + 1)) };
       });
       G.ball.hidden = true;
-      setOverlay('<div class="card"><span class="eyebrow">Last Ball Standing</span><h3>' + (win === REAL() ? 'You win!' : podiumName(win) + ' wins') + '</h3>' + podiumHTML(ents) +
-        '<div class="actions">' + (MP.host ? '<button class="btn" type="button" data-act="mpagain">Play again</button>' : '<p>Waiting for the host…</p>') + '<button class="btn secondary" type="button" data-act="menu">Leave game</button></div></div>');
+      revealThen(function () { setOverlay('<div class="card"><span class="eyebrow">Last Ball Standing</span><h3>' + (win === REAL() ? 'You win!' : podiumName(win) + ' wins') + '</h3>' + podiumHTML(ents) +
+        '<div class="actions">' + (MP.host ? '<button class="btn" type="button" data-act="mpagain">Play again</button>' + lenHTML() : '<p>Waiting for the host…</p>') + '<button class="btn secondary" type="button" data-act="menu">Leave game</button></div></div>'); });
       return;
     }
     fin.forEach(function (j, k) { h += '<li>' + (k + 1) + '. ' + podiumName(j) + '</li>'; });
     h += '<li>' + (fin.length + 1) + '. ' + podiumName(el) + ' (last, eliminated)</li>';
-    setOverlay('<div class="card"><span class="eyebrow">Stage ' + (d.st + 1) + ' of ' + G.rounds + '</span><h3>' + (el === REAL() ? 'You are out' : podiumName(el) + ' is out') + '</h3><p>' + (MP.n - hist.length) + ' balls left.</p><ol class="lbsord">' + h + '</ol><div class="actions">' +
-      (MP.host ? '<button class="btn" type="button" data-act="lbsnext">Next stage</button>' : '<p>Waiting for the host…</p>') + '</div></div>');
+    revealThen(function () { setOverlay('<div class="card"><span class="eyebrow">Stage ' + (d.st + 1) + ' of ' + G.rounds + '</span><h3>' + (el === REAL() ? 'You are out' : podiumName(el) + ' is out') + '</h3><p>' + (MP.n - hist.length) + ' balls left.</p><ol class="lbsord">' + h + '</ol><div class="actions">' +
+      (MP.host ? '<button class="btn" type="button" data-act="lbsnext">Next stage</button>' : '<p>Waiting for the host…</p>') + '</div></div>'); });
   }
   function lbsNext() {
     var drop = MP.drop || {}, left = LB.alive.filter(function (j) { return !drop[j] || j === LB.hist[LB.hist.length - 1] ? true : false; });
@@ -4803,7 +4936,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   }
   function lbsBotShoot(B) {
     var pl = B.plan, p = PL[B.i], pw = pl.pull / MAX_DRAG, s0 = botShotSpeed(pw, 1, pkW(B.i));
-    B.plan = null; B.strokes++; p.rx = p.x; p.ry = p.y; p.vx = pl.ux * s0; p.vy = pl.uy * s0; p.busyT = 0;
+    B.plan = null; B.strokes++; p.rx = p.x; p.ry = p.y; p.vx = pl.ux * s0; p.vy = pl.uy * s0; p.busyT = 0; p.rkT = EXTRA.sup ? SUP_T : 0;
     B.st = 'roll'; B.roll = 0; B.rest = 0; B.sn = 0;
     if (soundOn) sfx.hit(clamp(pw, 0.1, 1));
   }
@@ -4865,9 +4998,9 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     if (!MP.host && t === 'welcome') { MP.joined = true; if (typeof d.you === 'number') MP.me = clamp(d.you | 0, 1, 3); G.rounds = clamp(+d.rounds || 3, 1, 30); try { MP.dc.send(JSON.stringify({ t: 'nm', n: MY_NAME })); } catch (e) {} showWaitCard(); return; }
     if (MP.host && t === 'nm' && from > 0) { MP.names[from] = cleanName(d.n); sendRoster(); if (!MP.started) showHostCard(); return; }
     if (!MP.host && t === 'roster') { MP.n = clamp(d.n | 0, 2, 4); if (d.nm && d.nm.length) { MP.names = d.nm.slice(0, 4).map(function (x, k) { return k === MP.me ? '' : cleanName(x); }); } if (!MP.started && MP.joined) showWaitCard(); return; }
-    if (t === 'extra' && !MP.host) { var wasN = EXTRA.nog, wasW = EXTRA.wilf, wasD = EXTRA.dark; EXTRA.nog = !!d.nog; EXTRA.wilf = !!d.wilf; EXTRA.dark = !!d.dark; if (wasD !== EXTRA.dark) toast(EXTRA.dark ? 'The host switched off the lights.' : 'The host switched the lights back on.', 2.4); if (window.__extraSync) window.__extraSync(); if (wasN !== EXTRA.nog) toast(EXTRA.nog ? 'The host switched on Zero Gravity.' : 'The host switched off Zero Gravity.', 2.4); else if (wasW !== EXTRA.wilf) toast(EXTRA.wilf ? 'The host switched on Wilfred.' : 'The host switched off Wilfred.', 2.4); return; }
+    if (t === 'extra' && !MP.host) { var wasN = EXTRA.nog, wasW = EXTRA.wilf, wasD = EXTRA.dark; var wasX = extraBits(); extraSet(d.bits | 0); if (wasD !== EXTRA.dark) toast(EXTRA.dark ? 'The host switched off the lights.' : 'The host switched the lights back on.', 2.4); if (window.__extraSync) window.__extraSync(); if (wasN !== EXTRA.nog) toast(EXTRA.nog ? 'The host switched on Zero Gravity.' : 'The host switched off Zero Gravity.', 2.4); else if (wasW !== EXTRA.wilf) toast(EXTRA.wilf ? 'The host switched on Wilfred.' : 'The host switched off Wilfred.', 2.4); EXTRA_KEYS.forEach(function (k, n) { if (n > 2 && !!(wasX & (1 << n)) !== EXTRA[k]) toast('The host switched ' + (EXTRA[k] ? 'on ' : 'off ') + EXTRA_NAME[k] + '.', 2.4); }); return; }
     if (t === 'lvl' && !MP.host) {
-      EXTRA.nog = !!(d.ex & 1); EXTRA.wilf = !!(d.ex & 2); EXTRA.dark = !!(d.ex & 4);
+      extraSet(d.ex | 0);
       if (typeof d.seed !== 'number' || typeof d.i !== 'number') return;
       if (typeof d.you === 'number') MP.me = clamp(d.you | 0, 1, 3);
       if (typeof d.ts === 'number') TURN_SECS = [0, 30, 60, 120].indexOf(d.ts | 0) >= 0 ? d.ts | 0 : 30;
@@ -4900,7 +5033,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     else if (t === 'pg') { if (MP.host) { var pc = MP.conns.filter(function (c) { return c.me === from; })[0]; connSend(pc, { t: 'pn', c: d.c }); } else mpSend({ t: 'pn', c: d.c }); }
     else if (t === 'pn') { var rtt = performance.now() - (+d.c || 0); if (rtt > 0 && rtt < 3000) MP.owd = MP.owd ? MP.owd * 0.7 + rtt / 2000 * 0.3 : rtt / 2000; }
     else if (t === 'bird') {
-      if (d.b && d.p !== undefined && d.b.n && d.b.e && d.b.d && d.b.x && isFinite(d.b.n.x) && isFinite(d.b.n.y) && isFinite(d.b.d.x) && isFinite(d.b.d.y) && isFinite(d.b.e.x) && isFinite(d.b.x.x)) { (G.obirds = G.obirds || []).push({ t: 0, e: d.b.e, n: d.b.n, d: d.b.d, x: d.b.x, aw: d.away ? 1 : 0 }); }
+      if (d.b && d.p !== undefined && d.b.n && d.b.e && d.b.d && d.b.x && isFinite(d.b.n.x) && isFinite(d.b.n.y) && isFinite(d.b.d.x) && isFinite(d.b.d.y) && isFinite(d.b.e.x) && isFinite(d.b.x.x)) { (G.obirds = G.obirds || []).push({ t: 0, e: d.b.e, n: d.b.n, d: d.b.d, x: d.b.x, aw: d.away ? 1 : 0, eat: d.b.eat ? 1 : 0 }); }
       else if (d.b && watching()) { G.bird = d.b; G.bird.t = 0; G.birdAway = !!d.away; }
     }
   }
@@ -6778,7 +6911,7 @@ var QRDEC = (function () {
     var list = MP.conns.slice(), up = MP.up, i;
     if (up) list.push(up);
     list.forEach(function (c) { clearTimeout(c.goneT); clearTimeout(c.acceptT); try { if (c.dc) { c.dc.onclose = null; c.dc.close(); } } catch (e) {} try { if (c.pc) { c.pc.onconnectionstatechange = null; c.pc.close(); } } catch (e) {} });
-    EXTRA.nog = EXTRA.pref.nog; EXTRA.wilf = EXTRA.pref.wilf; EXTRA.dark = EXTRA.pref.dark; MP.conns = []; MP.names = []; MP.bots = []; G.bot = null; MP.up = null; MP.pc = null; MP.dc = null; MP.on = false; MP.started = false; MP.joined = false; MP.host = false; MP.M = null; MP.over = false; MP.status = ''; MP.invite = ''; MP.reply = ''; MP.prefill = ''; MP.out = []; snapTarget = null; MP.lbs = false; LB = null; MP.fin = []; MP.dnf = {}; MP.drop = {}; if (LB_SAVED) { G.rounds = LB_SAVED; LB_SAVED = 0; }
+    EXTRA_KEYS.forEach(function (k) { EXTRA[k] = !!EXTRA.pref[k]; }); MP.conns = []; MP.names = []; MP.bots = []; G.bot = null; MP.up = null; MP.pc = null; MP.dc = null; MP.on = false; MP.started = false; MP.joined = false; MP.host = false; MP.M = null; MP.over = false; MP.status = ''; MP.invite = ''; MP.reply = ''; MP.prefill = ''; MP.out = []; snapTarget = null; MP.lbs = false; LB = null; MP.fin = []; MP.dnf = {}; MP.drop = {}; if (LB_SAVED) { G.rounds = LB_SAVED; LB_SAVED = 0; }
     var bar = $('mpbar'); if (bar) bar.hidden = true;
   }
   function mpPeerLeft() {
@@ -6872,7 +7005,7 @@ var QRDEC = (function () {
   var BUSOVR = null;
   /* pickup and weather sounds are sent to their own volume controls while they play */
   function wrapPickupBuses() {
-    var map = { pick: 'pick', zap: 'pick', jet: 'pick', bell: 'pick', ufo: 'pick', alien: 'pick', diaBuild: 'pick', diaStrike: 'pick', thunder: 'wx' };
+    var map = { pick: 'pick', zap: 'pick', jet: 'pick', bell: 'pick', ufo: 'pick', chatter: 'pick', alien: 'pick', diaBuild: 'pick', diaStrike: 'pick', thunder: 'wx' };
     Object.keys(map).forEach(function (n) {
       var f = sfx[n], bus = map[n]; if (typeof f !== 'function' || f.wrapped) return;
       sfx[n] = function () { var old = BUSOVR; BUSOVR = bus; try { return f.apply(this, arguments); } finally { BUSOVR = old; } }; sfx[n].wrapped = true;
@@ -7136,7 +7269,7 @@ var QRDEC = (function () {
   }
   function tornadoSound() {
     if (!AC || !G.L) return;
-    var hz = G.L.hz, tp = hz && hz.tor && soundOn && G.state !== 'menu' ? torNow(G.time) : null, v = 0, now = AC.currentTime, d, gust;
+    var hz = G.L.hz, tp = hz && soundOn && G.state !== 'menu' && G.ball ? torNear(G.time, G.ball.x, G.ball.y) : null, v = 0, now = AC.currentTime, d, gust;
     if (!tp && !TWS) return;
     if (!TWS) {
       try {
@@ -7418,7 +7551,7 @@ var QRDEC = (function () {
       try { db.transaction('profiles').objectStore('profiles').openCursor().onsuccess = function (e) { var c = e.target.result; if (c) { SP.profiles[c.value.name] = c.value; c.continue(); } else done(); }; } catch (e) { done(); }
     });
     /* the effects, voices and ambient calls play the replacement when the profile has one, and the built-in version is silenced */
-    var pmap = { pick: 'pick', zap: 'pick', jet: 'pick', bell: 'pick', ufo: 'pick', alien: 'pick', diaBuild: 'pick', diaStrike: 'pick', thunder: 'wx' };
+    var pmap = { pick: 'pick', zap: 'pick', jet: 'pick', bell: 'pick', ufo: 'pick', chatter: 'pick', alien: 'pick', diaBuild: 'pick', diaStrike: 'pick', thunder: 'wx' };
     Object.keys(sfx).forEach(function (n) {
       var f = sfxRaw[n] || sfx[n], bus = pmap[n] || 'sfx', w;
       if (typeof f !== 'function') return;
@@ -7548,7 +7681,7 @@ var QRDEC = (function () {
       var k = e.target && e.target.getAttribute ? e.target.getAttribute('data-ex') : null;
       if (!k || !canEx()) return;
       if (!EXTRA_NAME[k]) return;
-      EXTRA[k] = !!e.target.checked; EXTRA.pref[k] = EXTRA[k]; extraSave(); if (MP.on && MP.host) mpSend({ t: 'extra', nog: EXTRA.nog ? 1 : 0, wilf: EXTRA.wilf ? 1 : 0, dark: EXTRA.dark ? 1 : 0 });
+      EXTRA[k] = !!e.target.checked; EXTRA.pref[k] = EXTRA[k]; extraSave(); if (MP.on && MP.host) mpSend({ t: 'extra', bits: extraBits() });
       toast(EXTRA_NAME[k] + (EXTRA[k] ? ' is on.' : ' is off.'), 2);
     });
     function open() { ensureAudio(); sync(); exBtnSync(); if (!$('exBox').hidden) exSync(); panel.hidden = false; try { $('setDone').focus({ preventScroll: true }); } catch (e) {} }
@@ -7929,9 +8062,9 @@ var QRDEC = (function () {
   function coinStep(dt) {
     var L = G.L, cs = L && L.coins, i, j, c, ci, wa, tp, o, dx, dy, d, nx, ny, rp, rc, k, v, a, f;
     if (!cs || !cs.length || G.state === 'between' || G.state === 'menu' || G.state === 'over') return;
-    tp = L.hz && L.hz.tor ? torNow(G.time) : null;
     for (i = 0; i < cs.length; i++) {
       c = cs[i]; if (c.got || c.crate) continue;
+      tp = L.hz ? torNear(G.time, c.hx, c.hy) : null;
       c.vx = c.vx || 0; c.vy = c.vy || 0;
       ci = cellOf(L, c.hx, c.hy);
       if (L.wd[ci] >= 0 && !puddleAt(L, c.hx, c.hy, 1) && !puddleAt(L, c.hx, c.hy, 2)) { wa = L.wa[ci]; c.vx += Math.cos(wa) * L.wf[ci] * 0.8 * dt; c.vy += Math.sin(wa) * L.wf[ci] * 0.8 * dt; }
@@ -8104,8 +8237,21 @@ var QRDEC = (function () {
     var dx = p.bx - p.ax, dy = p.by - p.ay, d = Math.hypot(dx, dy) || 1, nx = -dy / d, ny = dx / d, wob = Math.sin(k * 9 + p.off) * (edge ? 55 : 22);
     return { x: p.ax + dx * k + nx * wob, y: p.ay + dy * k + ny * wob, k: k, s: Math.min(1, k * 7, (1 - k) * 7) };
   }
-  function torNow(t) { var hz = G.L.hz; return hz && hz.tor ? pathPos(hz.tor, t, true) : null; }
-  function stormNow(t) { var hz = G.L.hz; return hz && hz.storm ? pathPos(hz.storm, t, false) : null; }
+  /* Storm Season adds its own tornados and storms on top of the course's, built from the level seed so every device agrees */
+  function stormExtras(hz) {
+    if (hz.x) return hz.x;
+    var L = G.L, rng = makeRng(((L.seed >>> 0) ^ 0x3c6ef372) >>> 0).f, x = { tor: [], storm: [] }, j, tmp;
+    for (j = 0; j < 2; j++) { tmp = {}; HZBUILD.tornado(L, rng, tmp); tmp.tor.per = 17; tmp.tor.act = 13; tmp.tor.off = j * 8.5; x.tor.push(tmp.tor); }
+    for (j = 0; j < 3; j++) { tmp = {}; HZBUILD.storm(L, rng, tmp); tmp.storm.per = 24; tmp.storm.act = 19; tmp.storm.off = j * 8; x.storm.push(tmp.storm); }
+    return (hz.x = x);
+  }
+  function torDefs() { var hz = G.L.hz, a; if (!hz) return []; a = hz.tor ? [hz.tor] : []; return EXTRA.stm ? a.concat(stormExtras(hz).tor) : a; }
+  function stormDefs() { var hz = G.L.hz, a; if (!hz) return []; a = hz.storm ? [hz.storm] : []; return EXTRA.stm ? a.concat(stormExtras(hz).storm) : a; }
+  function liveList(defs, t, edge) { var out = [], i, p; for (i = 0; i < defs.length; i++) { p = pathPos(defs[i], t, edge); if (p) { p.i = i; p.r = defs[i].r; out.push(p); } } return out; }
+  function torList(t) { return liveList(torDefs(), t, true); }
+  function stormList(t) { return liveList(stormDefs(), t, false); }
+  /* the tornado that matters most to a given spot */
+  function torNear(t, x, y) { var a = torList(t), i, best = null, bd = 1e18, d; for (i = 0; i < a.length; i++) { d = Math.hypot(a[i].x - x, a[i].y - y) / Math.max(0.05, a[i].s); if (d < bd) { bd = d; best = a[i]; } } return best; }
   function dynF(d, a) { return 1 + 0.2 * Math.sin(a * 2 + d.sd) + 0.15 * Math.sin(a * 3 + d.sd * 1.7) + 0.1 * Math.sin(a * 5 + d.sd * 2.3); }
   function mkDyn(x, y, r, sd, t0) { return { x: x, y: y, r: r, k: 1, t0: t0, life: 9, sd: sd, rot: hzHash(sd * 3.1) * 3.14159, asp: 0.62 + 0.33 * hzHash(sd * 5.3) }; }
   function dynInside(d, x, y, rr) {
@@ -8162,6 +8308,18 @@ var QRDEC = (function () {
       if (a.kind === 'fish') { b.x = G.L.hole.x; b.y = G.L.hole.y; handle('sink'); return; }   /* the cat drops it straight in: it stays in */
       b.vx = a.vx; b.vy = a.vy; G.landT = 0.3; burst(b.x, b.y, '#d8c9a0', 8, 60, 0.4); sfx.boing && sfx.boing();
     }
+  }
+  /* no two jumps land quite alike: a bit left or right, long or short of the ramp's aim (usually slightly, now and then a lot).
+     It can drop the ball in a hazard or leave it short, but never inside a wall. */
+  function rampScatter(d, ex, ey) {
+    var L = G.L, dx = ex - d.x, dy = ey - d.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, k, along, side, x, y, sc = 1;
+    for (k = 0; k < 8; k++) {
+      along = (Math.random() + Math.random() - 1) * 80 * sc; side = (Math.random() + Math.random() - 1) * 65 * sc;
+      x = ex + ux * along - uy * side; y = ey + uy * along + ux * side;
+      if (x > R && y > R && x < L.W - R && y < L.H - R && distToSolid(L, x, y, R + 4) >= R + 4) return { x: x, y: y };
+      sc *= 0.8;
+    }
+    return { x: ex, y: ey };
   }
   function landSpot(x0, y0, ang, D) {
     var L = G.L, d, x, y;
@@ -8250,13 +8408,13 @@ var QRDEC = (function () {
     for (i = hz.strikes.length - 1; i >= 0; i--) {
       d = hz.strikes[i];
       if (!d.done && t >= d.t0 + d.warn) {
-        d.done = true; HZFX.push({ k: 'bolt', x: d.x, y: d.y, rx: d.rx || 0, ry: d.ry || 0, t: 0, life: 0.5 }); HZFX.push({ k: 'flash', x: 0, y: 0, t: 0, life: 0.25 }); sfx.thunder();
-        if (!watching() && !b.hidden && !G.air && (G.state === 'aim' || G.state === 'roll' || G.state === 'place') && !G.ghost && Math.hypot(b.x - d.x, b.y - d.y) < 28) killBall('Struck by lightning!', 'zap');
+        d.done = true; HZFX.push({ k: 'bolt', x: d.x, y: d.y, rx: d.rx || 0, ry: d.ry || 0, si: d.si | 0, t: 0, life: 0.5 }); HZFX.push({ k: 'flash', x: 0, y: 0, t: 0, life: 0.25 }); sfx.thunder();
+        if (!watching() && !b.hidden && !G.air && (G.state === 'aim' || G.state === 'roll' || G.state === 'place') && !G.ghost && !EXTRA.sup && Math.hypot(b.x - d.x, b.y - d.y) < 28) killBall('Struck by lightning!', 'zap');
         if (!watching()) { coinStrike(d.x, d.y); G.obs.slice().forEach(function (o) { if (isAnimal(o) && !o.fly && Math.hypot(o.x - d.x, o.y - d.y) < 34 + o.r * 0.5) breakObstacle(o, false, 'cook'); }); }
       }
       if (t > d.t0 + d.warn + 0.6) hz.strikes.splice(i, 1);
     }
-    if (!hz.any || watching()) return;
+    if ((!hz.any && !EXTRA.stm) || watching()) return;
     hzStorm(L, hz, t);
     hzRoadkill(L, hz, t);
     hzToss(L, hz, t);
@@ -8322,20 +8480,27 @@ var QRDEC = (function () {
   }
   function twCapture(o, tp) {
     var d = Math.hypot(o.x - tp.x, o.y - tp.y);
-    o.fly = { cap: 1, t: 0, dur: 1e9, dx: 0, dy: 0, spin: Math.random() < 0.5 ? -1 : 1, a: Math.atan2(o.y - tp.y, o.x - tp.x), r: d, T: 0, life: 1.1 + Math.random() * 0.8, h: 0, rot: 0 };
+    o.fly = { cap: 1, ti: tp.i | 0, t: 0, dur: 1e9, dx: 0, dy: 0, spin: Math.random() < 0.5 ? -1 : 1, a: Math.atan2(o.y - tp.y, o.x - tp.x), r: d, T: 0, life: 1.1 + Math.random() * 0.8, h: 0, rot: 0 };
     o.vx = 0; o.vy = 0; if (G.snareBy === o) G.snareBy = null;
     burst(o.x, o.y, '#cdbf9a', 8, 70, 0.5);
   }
   function hzTornado(L, hz, t, dt) {
-    var tp = torNow(t), s = tp ? tp.s : 0, Rp, Rc, i, o, f, d, dx, dy, k, v, ux, uy, vx, vy, nx, ny, w, u, dest, sx, sy, msg = [], thrown = [];
-    if (!tp || s < 0.25) return;
+    var list = torList(t).filter(function (q) { return q.s >= 0.25; }), live = {}, msg = [], thrown = [], i, o;
+    list.forEach(function (q) { live[q.i] = 1; });
+    for (i = 0; i < G.obs.length; i++) { o = G.obs[i]; if (o.fly && o.fly.cap && !live[o.fly.ti | 0]) o.fly = null; }   /* a tornado that dies drops what it was carrying */
+    list.forEach(function (tp) { twPull(L, t, dt, tp, msg, thrown); });
+    if (thrown.length) { sfx.whoosh && sfx.whoosh(); if (MP.on) mpSend({ t: 'hz', k: 'toss', a: thrown }); }
+    if (MP.on && msg.length && t >= (hz.twNext || 0)) { hz.twNext = t + 0.08; mpSend({ t: 'hz', k: 'tw', a: msg.slice(0, 40) }); }
+  }
+  function twPull(L, t, dt, tp, msg, thrown) {
+    var s = tp.s, Rp, Rc, i, o, f, d, dx, dy, k, v, ux, uy, vx, vy, nx, ny, w, u, dest, sx, sy;
     Rp = 250 * s; Rc = 58 * s;
     for (i = 0; i < G.obs.length; i++) {
       o = G.obs[i];
       if (o.kind === 'rock' || o.kind === 'tree' || o.kind === 'bat' || G.snareBy === o || G.eater === o) continue;
       f = o.fly;
       if (f) {
-        if (!f.cap) continue;
+        if (!f.cap || (f.ti | 0) !== tp.i) continue;
         if (f.T === undefined || !isFinite(f.T)) { o.fly = null; continue; }
         f.T += dt; u = Math.min(1, f.T / f.life);
         f.a += (6.5 + u * 7) * dt * f.spin; f.r = f.r + (24 * s - f.r) * Math.min(1, dt * 2.6);
@@ -8363,12 +8528,10 @@ var QRDEC = (function () {
       o.vx = vx * 0.2; o.vy = vy * 0.2;
       msg.push([i, Math.round(o.x), Math.round(o.y), 0, 0, 0]);
     }
-    if (thrown.length) { sfx.whoosh && sfx.whoosh(); if (MP.on) mpSend({ t: 'hz', k: 'toss', a: thrown }); }
-    if (MP.on && msg.length && t >= (hz.twNext || 0)) { hz.twNext = t + 0.08; mpSend({ t: 'hz', k: 'tw', a: msg.slice(0, 40) }); }
   }
-  function hzToss(L, hz, t) {
-    var tp = torNow(t), rad, i, d, dest, out = [], z, r;
-    if (!tp || tp.s < 0.3) return;
+  function hzToss(L, hz, t) { torList(t).forEach(function (tp) { if (tp.s >= 0.3) tossNear(L, hz, t, tp); }); }
+  function tossNear(L, hz, t, tp) {
+    var rad, i, d, dest, out = [], z, r;
     rad = 100 * tp.s;
     for (i = 0; i < L.zones.length && out.length < 8; i++) {
       z = L.zones[i];
@@ -8404,13 +8567,14 @@ var QRDEC = (function () {
       }
     }
   }
-  function hzStorm(L, hz, t) {
-    var s = stormNow(t), x, y, tries, c, gx, gy, p, b = G.ball;
-    if (!s) { hz.nextPud = 0; hz.nextStrike = 0; return; }
-    var r = hz.storm.r * s.s;
-    if (!hz.nextPud) { hz.nextPud = t + 1.2; hz.nextStrike = t + 2.2; }
-    if (t >= hz.nextPud) {
-      hz.nextPud = t + 1.4 + Math.random() * 1.2;
+  function hzStorm(L, hz, t) { stormDefs().forEach(function (sd, n) { stormRain(L, hz, t, sd, n); }); }
+  function stormRain(L, hz, t, def, si) {
+    var s = pathPos(def, t, false), x, y, tries, c, gx, gy, p, b = G.ball;
+    if (!s) { def.nextPud = 0; def.nextStrike = 0; return; }
+    var r = def.r * s.s;
+    if (!def.nextPud) { def.nextPud = t + 1.2; def.nextStrike = t + 2.2; }
+    if (t >= def.nextPud) {
+      def.nextPud = t + 1.4 + Math.random() * 1.2;
       var base = 30 + Math.random() * 28, sd2 = Math.random() * 100;
       for (tries = 0; tries < 20; tries++) {
         c = base * (1 - tries * 0.03);
@@ -8423,15 +8587,15 @@ var QRDEC = (function () {
         break;
       }
     }
-    if (t >= hz.nextStrike) {
-      hz.nextStrike = t + 1.3 + Math.random() * 1.6;
+    if (t >= def.nextStrike) {
+      def.nextStrike = t + 1.3 + Math.random() * 1.6;
       for (tries = 0; tries < 12; tries++) {
         if (tries < 4 && Math.hypot(b.x - s.x, b.y - s.y) < r + 20 && Math.random() < 0.6) { p = Math.random() * 6.2832; x = b.x + Math.cos(p) * 60 * Math.random(); y = b.y + Math.sin(p) * 60 * Math.random(); }
         else { p = Math.random() * 6.2832; x = s.x + Math.cos(p) * r * 1.1 * Math.sqrt(Math.random()); y = s.y + Math.sin(p) * r * 1.1 * Math.sqrt(Math.random()); }
         if (solidCell(L, Math.floor(x / CS), Math.floor(y / CS))) continue;
         p = Math.atan2(y - s.y, x - s.x); var cd2 = Math.min(Math.hypot(x - s.x, y - s.y), r * 0.4), ox = s.x + Math.cos(p) * cd2, oy = s.y + Math.sin(p) * cd2;
-        hz.strikes.push({ x: x, y: y, rx: ox - s.x, ry: oy - s.y, t0: t, warn: 0.75, done: false });
-        if (MP.on) mpSend({ t: 'hz', k: 'zap', x: Math.round(x), y: Math.round(y), rx: Math.round(ox - s.x), ry: Math.round(oy - s.y) });
+        hz.strikes.push({ x: x, y: y, rx: ox - s.x, ry: oy - s.y, t0: t, warn: 0.75, done: false, si: si });
+        if (MP.on) mpSend({ t: 'hz', k: 'zap', x: Math.round(x), y: Math.round(y), rx: Math.round(ox - s.x), ry: Math.round(oy - s.y), si: si });
         break;
       }
     }
@@ -8459,7 +8623,7 @@ var QRDEC = (function () {
       var T = hz.tide, wu = Math.floor((t + T.ph) / T.per), tu = tideU(t, T), se = tideSea(T, b.x, b.y), ex, ey;
       if (tu >= 4.2 && hz.tideW !== wu) { hz.tideW = wu; toast('A big wave is coming in!', 2); }
       if (tu >= 6 && hz.tideS !== wu) { hz.tideS = wu; if (sfx.splash) sfx.splash(); }
-      if (!gh && t >= (hz.tideCd || 0) && se.d < tideReach(t, T, se.q)) {
+      if (!gh && !EXTRA.sup && t >= (hz.tideCd || 0) && se.d < tideReach(t, T, se.q)) {
         hz.tideCd = t + 2.5;
         killBall('The wave swept your ball away!', 'wave');
         return;
@@ -8475,13 +8639,13 @@ var QRDEC = (function () {
       st = geyserState(hz.vents[i], t);
       if (st.s === 1 && !hz.vents[i].hissed) { hz.vents[i].hissed = true; if (Math.hypot(b.x - hz.vents[i].x, b.y - hz.vents[i].y) < 420) sfx.hiss(); }
       if (st.s === 0) hz.vents[i].hissed = false;
-      if (!gh && st.s === 2 && Math.hypot(b.x - hz.vents[i].x, b.y - hz.vents[i].y) < 40) {
+      if (!gh && !EXTRA.sup && st.s === 2 && Math.hypot(b.x - hz.vents[i].x, b.y - hz.vents[i].y) < 40) {
         startAir('launch', b.x + (Math.random() - 0.5) * 40, b.y - 260, 1.1, { kill: 'A geyser blasted your ball out of the level!', fx: 'launch' }); sfx.boom(); return;
       }
     }
     /* tornado */
-    tp = torNow(t);
-    if (tp && !gh && G.time >= (G.hzCd || 0)) {
+    tp = torNear(t, b.x, b.y);
+    if (tp && !gh && !EXTRA.sup && G.time >= (G.hzCd || 0)) {
       d = Math.hypot(tp.x - b.x, tp.y - b.y);
       if (d < 230 * tp.s) {
         a = Math.atan2(tp.y - b.y, tp.x - b.x); sp = 40 + 330 * Math.pow(1 - d / (230 * tp.s), 1.3); u = Math.min(1, dt * 3.5);
@@ -8512,6 +8676,7 @@ var QRDEC = (function () {
         if (d.lx !== undefined && d.lx !== null) { ex = d.lx; ey = d.ly; }
         else { spot2 = landSpot(b.x, b.y, d.ang, 170 + 130 * Math.min(1, sp / MAX_SPEED)); if (!spot2) continue; ex = spot2.x; ey = spot2.y; }
         d.cd = G.time;
+        spot2 = rampScatter(d, ex, ey); ex = spot2.x; ey = spot2.y;
         startAir('ramp', ex, ey, Math.max(0.6, Math.hypot(ex - b.x, ey - b.y) / 360), { arc: 2.2, vx: Math.cos(d.ang) * Math.min(sp, 260) * 0.4, vy: Math.sin(d.ang) * Math.min(sp, 260) * 0.4 });
         sfx.ramp(); burst(b.x, b.y, '#ffffff', 8, 80, 0.4);
         if (d.gap) toast('Jump!', 1);
@@ -8523,13 +8688,13 @@ var QRDEC = (function () {
   function hzRecv(d) {
     var L = G.L;
     if (!L || !L.hz) return;
-    if (d.k === 'ufo') { var ab3 = !!d.ab, ln3 = ufoLines(ab3), H3 = 1.0 + 0.95 * ln3.length, pp3 = (d.p | 0) >= 0 ? PL[d.p | 0] : null; G.ufo = { t: 0, dur: ab3 ? H3 + 1.4 : H3 + 2.9, lines: ln3, tl: 0.95, ab: ab3, px: pp3 ? pp3.x : G.ball.x, py: pp3 ? pp3.y : G.ball.y, p: pp3 }; return; }
+    if (d.k === 'ufo') { var ab3 = !!d.ab, ln3 = ufoLines(ab3, d.v, d.m), H3 = 1.0 + UFO_TL * ln3.length, pp3 = (d.p | 0) >= 0 ? PL[d.p | 0] : null; G.ufo = { t: 0, dur: ab3 ? H3 + 1.4 : H3 + 2.9, lines: ln3, tl: UFO_TL, ab: ab3, px: pp3 ? pp3.x : G.ball.x, py: pp3 ? pp3.y : G.ball.y, p: pp3 }; var so = G.obs[d.i | 0]; if ((d.i | 0) >= 0 && so && so.kind === 'saucer') ufoOwn(so, Array.isArray(d.pk) ? { x: +d.pk[0], y: +d.pk[1] } : null); return; }
     if (d.k === 'dia') { diaStart(d.i | 0, d.j | 0, +d.x, +d.y); return; }
     if (d.k === 'cglow') { var gc = L.coins && L.coins[d.i | 0]; if (gc && !gc.got && Array.isArray(d.a)) coinGlow(gc, +d.a[0], +d.a[1], +d.a[2], +d.a[3], +d.a[4]); return; }
     if (d.k === 'diat') { if (L.dia && !L.dia.got) { L.dia.got = true; burst(L.dia.x, L.dia.y, '#ffffff', 36, 240, 1.0); sfx.coin2(); toast(pname(d.p | 0) + ' took the diamond for 10 points!', 3); } return; }
     if (d.k === 'nbeam' && isFinite(d.x) && isFinite(d.y) && isFinite(d.x2) && isFinite(d.y2)) { nbBeam(+d.x, +d.y, +d.x2, +d.y2); return; }
     if (d.k === 'carve' && Array.isArray(d.c)) { if (!L.vm) L.vm = new Uint8Array(L.gw * L.gh); d.c.slice(0, 40).forEach(function (c) { c = c | 0; if (c > 0 && c < L.gw * L.gh) { L.solid[c] = 0; L.vm[c] = 2; L.carved = true; } }); return; }
-    if (d.k === 'oair') { var qp = PL[d.p | 0]; if (qp && isFinite(d.dur)) qp.av = { t: 0, dur: clamp(+d.dur, 0.1, 6), hold: clamp(+d.hold || 0, 0, 6), arc: clamp(isFinite(d.arc) ? +d.arc : 1, 0, 3) }; return; }
+    if (d.k === 'oair') { var qp = PL[d.p | 0]; if (qp && isFinite(d.dur)) qp.av = { t: 0, dur: clamp(+d.dur, 0.1, 6), hold: clamp(+d.hold || 0, 0, 14), arc: clamp(isFinite(d.arc) ? +d.arc : 1, 0, 3) }; return; }
     if (d.k === 'pk' && PKCOL[d.ty] && isFinite(d.x) && isFinite(d.y)) { if (!L.pk || !L.pk.some(function (q) { return q.id === (d.id | 0); })) pkAdd(+d.x, +d.y, d.ty, d.id | 0, false, !!d.ask, false); return; }
     if (d.k === 'pkx') { var pq = L.pk && L.pk.filter(function (q) { return q.id === (d.id | 0); })[0]; if (pq) pkTake(pq, d.p | 0, false); else if (PKCOL[d.ty]) pkApply(d.ty, d.p | 0, false); return; }
     if (d.k === 'rescx') { killRescue(d.p | 0, true); return; }
@@ -8554,7 +8719,7 @@ var QRDEC = (function () {
       });
     }
     else if (d.k === 'crab' && L.hz.crabs[d.i | 0]) { L.hz.crabs[d.i | 0].grab = { cyc: d.cyc | 0, t0: G.time, x: +d.x, y: +d.y, a: +d.a || 0 }; }
-    else if (d.k === 'zap' && L.hz.strikes.length < 20) L.hz.strikes.push({ x: +d.x, y: +d.y, rx: +d.rx || 0, ry: +d.ry || 0, t0: G.time, warn: 0.75, done: false });
+    else if (d.k === 'zap' && L.hz.strikes.length < 20) L.hz.strikes.push({ x: +d.x, y: +d.y, rx: +d.rx || 0, ry: +d.ry || 0, t0: G.time, warn: 0.75, done: false, si: d.si | 0 });
   }
 
   /* ---------- cats ---------- */
@@ -8581,6 +8746,7 @@ var QRDEC = (function () {
   }
   function chompFx(o) { o.chompT = G.time; if (MP.on && !watching()) { var ci = G.obs.indexOf(o); if (ci >= 0) mpSend({ t: 'hz', k: 'chomp', i: ci }); } }
   function catPlay(o, dt) {
+    if (hungryOn()) { o.fight = null; return false; }   /* a starving cat has no time for play or fights */
     if (o.fish) return true;   /* busy fetching a fish */
     var b = G.ball, p, dx, dy, d, a, sp, imp, useOpp = false, ok, i, q;
     if (watching()) return false;
@@ -8916,8 +9082,9 @@ var QRDEC = (function () {
       ctx.restore();
     }
     /* tornado */
-    tp = torNow(t);
-    if (tp) {
+    var tl = torList(t), tn;
+    for (tn = 0; tn < tl.length; tn++) {
+      tp = tl[tn];
       var sc = tp.s; ctx.save(); ctx.translate(tp.x, tp.y); ctx.globalAlpha = Math.min(1, sc * 1.2);
       var tg = ctx.createRadialGradient(0, 0, 6, 0, 0, 160 * sc); tg.addColorStop(0, 'rgba(60,55,50,0.55)'); tg.addColorStop(1, 'rgba(120,110,100,0)');
       ctx.fillStyle = tg; ctx.beginPath(); ctx.arc(0, 0, 160 * sc, 0, 6.2832); ctx.fill();
@@ -8938,7 +9105,7 @@ var QRDEC = (function () {
       if (c.k === 'fball') { var fr = c.rad * (0.35 + 0.65 * Math.sqrt(fk)), fg = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, fr); fg.addColorStop(0, 'rgba(255,255,230,' + (0.95 * (1 - fk)) + ')'); fg.addColorStop(0.35, 'rgba(255,190,70,' + (0.8 * (1 - fk)) + ')'); fg.addColorStop(0.75, 'rgba(255,90,30,' + (0.45 * (1 - fk)) + ')'); fg.addColorStop(1, 'rgba(120,30,10,0)'); ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(c.x, c.y, fr, 0, 6.2832); ctx.fill(); }
       else if (c.k === 'bolt') {
         /* the bolt starts inside the storm cloud (tracking it) and shoots down to the ground */
-        var sc2 = stormNow(t), bx0 = sc2 ? sc2.x + c.rx : c.x, by0 = sc2 ? sc2.y + c.ry : c.y - 120, gg = Math.min(1, c.t / 0.1), al = c.t < 0.1 ? 1 : 1 - (c.t - 0.1) / 0.4;
+        var sd3 = stormDefs()[c.si | 0], sc2 = sd3 ? pathPos(sd3, t, false) : null, bx0 = sc2 ? sc2.x + c.rx : c.x, by0 = sc2 ? sc2.y + c.ry : c.y - 120, gg = Math.min(1, c.t / 0.1), al = c.t < 0.1 ? 1 : 1 - (c.t - 0.1) / 0.4;
         var ddx = c.x - bx0, ddy = c.y - by0, dl = Math.hypot(ddx, ddy) || 1, nxx = -ddy / dl, nyy = ddx / dl, seg = Math.max(5, Math.round(dl / 20)), q, off, qq2, pf;
         ctx.strokeStyle = 'rgba(' + (c.col ? c.col.c : '255,255,255') + ',' + al + ')'; ctx.lineWidth = (4 * al + 1) * (c.sz || 1); ctx.lineJoin = 'round'; ctx.shadowColor = c.col ? c.col.h : '#bcd8ff'; ctx.shadowBlur = 14 * (c.sz || 1);
         ctx.beginPath(); ctx.moveTo(bx0, by0);
@@ -8956,22 +9123,33 @@ var QRDEC = (function () {
   }
   function hzDrawClouds(t) {
     var hz = G.L.hz, k; if (!hz) return; t = G.time;
-    /* storm cloud */
-    var s = stormNow(t);
-    if (s) {
-      var cr = hz.storm.r * s.s;
+    /* storm clouds */
+    stormList(t).forEach(function (s) {
+      var cr = s.r * s.s, k;
       ctx.save(); ctx.globalAlpha = Math.min(1, s.s * 1.3);
       var sg = ctx.createRadialGradient(s.x, s.y, cr * 0.2, s.x, s.y, cr * 1.15); sg.addColorStop(0, 'rgba(20,24,40,0.34)'); sg.addColorStop(1, 'rgba(20,24,40,0)');
       ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(s.x, s.y, cr * 1.15, 0, 6.2832); ctx.fill();
+      var lava = G.L.bio.id === 'volcano';
       ctx.strokeStyle = 'rgba(190,210,235,0.35)'; ctx.lineWidth = 1.2;
-      for (k = 0; k < 46; k++) { var rx = s.x + (hzHash(k * 3.1) - 0.5) * cr * 1.7, ry = s.y + (hzHash(k * 5.7) - 0.5) * cr * 1.7 + ((t * 420 + k * 37) % 40) - 20; ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 3, ry + 11); ctx.stroke(); }
+      for (k = 0; !lava && k < 46; k++) { var rx = s.x + (hzHash(k * 3.1) - 0.5) * cr * 1.7, ry = s.y + (hzHash(k * 5.7) - 0.5) * cr * 1.7 + ((t * 420 + k * 37) % 40) - 20; ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 3, ry + 11); ctx.stroke(); }
       for (k = 0; k < 7; k++) {
         var ca = k * 0.9 + t * 0.2, cd = k ? cr * 0.5 : 0, cx2 = s.x + Math.cos(ca) * cd, cy2 = s.y + Math.sin(ca) * cd * 0.8, crr = cr * (k ? 0.38 : 0.55);
         ctx.fillStyle = 'rgba(52,58,78,0.78)'; ctx.beginPath(); ctx.arc(cx2, cy2, crr, 0, 6.2832); ctx.fill();
         ctx.fillStyle = 'rgba(86,94,118,0.55)'; ctx.beginPath(); ctx.arc(cx2 - crr * 0.2, cy2 - crr * 0.25, crr * 0.7, 0, 6.2832); ctx.fill();
+        if (lava) { ctx.fillStyle = 'rgba(255,80,20,' + (0.2 + 0.08 * Math.sin(t * 3 + k)) + ')'; ctx.beginPath(); ctx.arc(cx2, cy2, crr * 0.95, 0, 6.2832); ctx.fill(); }
+      }
+      if (lava) {   /* molten drops fall in front of the cloud and spatter where they land */
+        ctx.lineCap = 'round';
+        for (k = 0; k < 40; k++) {
+          var lx = s.x + (hzHash(k * 3.1) - 0.5) * cr * 1.7, ly = s.y + (hzHash(k * 5.7) - 0.5) * cr * 1.5, ph = (t * 1.6 + hzHash(k * 9.3)) % 1, dy = ly - 34 * (1 - ph / 0.8);
+          if (ph < 0.8) {
+            ctx.strokeStyle = 'rgba(255,110,20,0.9)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(lx + 2, dy - 11); ctx.lineTo(lx, dy); ctx.stroke();
+            ctx.fillStyle = '#ffd35a'; ctx.beginPath(); ctx.arc(lx, dy, 2, 0, 6.2832); ctx.fill();
+          } else { var sp = (ph - 0.8) / 0.2; ctx.strokeStyle = 'rgba(255,150,40,' + (0.9 * (1 - sp)) + ')'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.ellipse(lx, ly, 2 + 7 * sp, 1.2 + 3.5 * sp, 0, 0, 6.2832); ctx.stroke(); }
+        }
       }
       ctx.restore();
-    }
+    });
   }
   function hzDrawFlash() {
     var i, c, a = 0;
@@ -9068,6 +9246,7 @@ var QRDEC = (function () {
     e.preventDefault(); G.zoomTouched = true; G.zoom = clamp((G.zoom || 1) * Math.exp(-e.deltaY * 0.0015), 1, 1.8);
   }, { passive: false });
   cv.addEventListener('pointerdown', function (e) {
+    if (revealing() && !G.reveal.done && performance.now() - G.reveal.t0 > 700) { e.preventDefault(); revealDone(G.reveal); return; }
     if (G.cine) G.cine = null;
     ptrs[e.pointerId] = { x: e.clientX, y: e.clientY };
     if (G.state !== 'menu' && ptrList().length === 2) {
@@ -9149,7 +9328,8 @@ var QRDEC = (function () {
     G.zap = pw.l > 0; G.ghost = pw.g > 0; G.mow = pw.m > 0; G.rave = pw.r > 0; if (G.rave) pw.r--;
     if (G.zap) { var zl2 = pw.zl || 1; G.zapLv = zl2; sp = Math.min(sp * (1 + 0.4 * zl2) + 60 * zl2, MAX_SPEED * (1 + 0.5 * zl2)); if (spc()) sp *= 2; pw.l--; if (pw.l <= 0) pw.zl = 1; toast(zl2 > 1 ? 'SUPERCHARGED! Nothing can stop you now.' : pw.l > 0 ? (spc() ? 'Neutron shot! ' : 'Overcharged shot! ') + pw.l + ' more charge' + (pw.l > 1 ? 's' : '') + '.' : (spc() ? 'Neutron shot! The star fades.' : 'Overcharged shot! The charge fades.'), 1.8); }
     if (G.ghost) { pw.g--; if (pw.g <= 0) pw.gl = 1; }
-    if (G.mow) { pw.m--; if (pw.m <= 0) pw.ml = 1; if (spc()) { sp = Math.min(sp * 1.9 + 120, MAX_SPEED * 2.3) * 2; G.rkT = 16; } }
+    if (EXTRA.sup && !(G.mow && spc())) { sp = superShot(sp); G.rkT = SUP_T; }
+    if (G.mow) { pw.m--; if (pw.m <= 0) pw.ml = 1; if (spc()) { sp = superShot(sp); G.rkT = 16; } }
     G.safe = { x: G.ball.x, y: G.ball.y };
     G.pinT = 0; G.settleT = 0; G.pinned = false; G.pinX = G.ball.x; G.pinY = G.ball.y;
     G.shotFlag = true;
@@ -9233,8 +9413,8 @@ var QRDEC = (function () {
     if (!watching()) { if (!MP.lbs && G.state === 'aim' && G.strokes >= G.L.limit - 2 && false) rescueCoin(); stepObstacles(G.obs, dt); pushBall(dt); killBox(dt); coinStep(dt); coinCheck(); fishUpdate(dt); }
     hzUpdate(dt); pkUpdate(dt); windJam(dt); metUpdate(dt); spaceCatBump(); alienUpdate(dt); cineUpdate(dt);
     if (myTurn() && G.state !== 'between' && !MP.over) { MP.snapT -= dt; if (MP.snapT <= 0) { MP.snapT = 0.04; mpSnap(); } }
-    if (G.bird) { G.bird.t += dt; if (G.bird.t > 2.9) G.bird = null; }
-    if (G.obirds) for (i = G.obirds.length - 1; i >= 0; i--) { G.obirds[i].t += dt; if (G.obirds[i].t > 3.2) G.obirds.splice(i, 1); }
+    if (G.bird) { G.bird.t += dt; birdChomp(G.bird); if (G.bird.t > (G.bird.eat ? 4.2 : 2.9)) G.bird = null; }
+    if (G.obirds) for (i = G.obirds.length - 1; i >= 0; i--) { G.obirds[i].t += dt; birdChomp(G.obirds[i]); if (G.obirds[i].t > (G.obirds[i].eat ? 4.2 : 3.2)) G.obirds.splice(i, 1); }
     if (MP.on) for (i = 0; i < PL.length; i++) if (PL[i] && PL[i].av) { PL[i].av.t += dt; if (PL[i].av.t > PL[i].av.hold + PL[i].av.dur + 0.1) PL[i].av = null; }
     if (G.landT > 0) G.landT = Math.max(0, G.landT - dt);
     for (i = G.particles.length - 1; i >= 0; i--) {
@@ -9401,7 +9581,7 @@ var QRDEC = (function () {
       for (w = 6; w < d; w += 6) x.drawImage(darkSprite('0,0,0'), sx + (p.x - o.x) * w / d / FOG_Q - r, sy + (p.y - o.y) * w / d / FOG_Q - r, r * 2, r * 2);
     }
   }
-  function drawDark(s, t) {
+  function drawDark(s, t, lift) {
     var Q = 3, w = Math.ceil(cv.width / Q), h = Math.ceil(cv.height / Q), x, i, o, sx, sy, r, list = darkLights(t);
     if (!darkCv) darkCv = document.createElement('canvas');
     if (darkCv.width !== w || darkCv.height !== h) { darkCv.width = w; darkCv.height = h; }
@@ -9417,11 +9597,12 @@ var QRDEC = (function () {
       if (o.cone) { darkCone(x, o, sx, sy, r); r = 26 * s / Q; }
       x.globalAlpha = o.a; x.drawImage(darkSprite('0,0,0'), sx - r, sy - r, r * 2, r * 2); x.globalAlpha = 1;
     }
+    if (lift) { x.globalAlpha = lift; x.fillRect(0, 0, w, h); x.globalAlpha = 1; }
     ctx.drawImage(darkCv, 0, 0, w * Q, h * Q);
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     for (i = 0; i < list.length; i++) {
       o = list[i]; if (!o.c) continue;
-      r = (o.cone ? 34 : o.r * 0.8) * s; ctx.globalAlpha = 0.2 * o.a;
+      r = (o.cone ? 34 : o.r * 0.8) * s; ctx.globalAlpha = 0.2 * o.a * (1 - (lift || 0));
       ctx.drawImage(darkSprite(o.c), cv.width / 2 + (o.x - G.cam.x) * s - r, cv.height / 2 + (o.y - G.cam.y) * s - r, r * 2, r * 2);
     }
     ctx.restore();
@@ -9435,7 +9616,7 @@ var QRDEC = (function () {
     for (i = 0; i < G.obs.length; i++) {
       o = G.obs[i]; e = EYES[o.kind];
       /* spiders' eyes always glow; a pork chop turns every animal's eyes red. They show in the dark but light nothing. */
-      if (!e || !(o.kind === 'spider' || G.hungry) || !seen(o.x, o.y, 60)) continue;
+      if (!e || !(o.kind === 'spider' || hungryOn()) || !seen(o.x, o.y, 60)) continue;
       sc = MOBS * UI.icon * (o.gs || 1); an = (o.kind === 'snake' ? o.hd : o.face) || 0; ca = Math.cos(an); sa = Math.sin(an); lift = o.fly && o.fly.cap ? (o.fly.h || 0) : 0;
       for (k = -1; k <= 1; k += 2) {
         fx = e[0] * e[2]; fy = k * e[1] * e[2];
@@ -9475,7 +9656,7 @@ var QRDEC = (function () {
     iconWrap(L.hole.x, L.hole.y, function () { drawFlag(L.hole, t); });
     drawCoin(t); pkDrawItems(t);
     for (i = 0; i < G.obs.length; i++) if (seen(G.obs[i].x, G.obs[i].y, G.obs[i].reach + 6)) drawObstacle(G.obs[i], t);
-    for (i = 0; i < G.obs.length; i++) if ((G.hungry || spc()) && isAnimal(G.obs[i]) && !G.obs[i].fly && seen(G.obs[i].x, G.obs[i].y, 40)) pkAnimalFx(G.obs[i], t);
+    for (i = 0; i < G.obs.length; i++) if ((hungryOn() || spc()) && isAnimal(G.obs[i]) && !G.obs[i].fly && seen(G.obs[i].x, G.obs[i].y, 40)) pkAnimalFx(G.obs[i], t);
     if (G.state === 'place' && zoomedOut) {
       ctx.strokeStyle = '#ffe27a'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(G.ball.x, G.ball.y, 20, 0, 6.2832); ctx.stroke();
     }
@@ -9507,8 +9688,9 @@ var QRDEC = (function () {
     }
     ctx.globalAlpha = 1;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    if (EXTRA.dark && G.state !== 'menu' && G.ball) {
-      drawDark(s, t);
+    var lift = revealing() ? Math.min(1, (performance.now() - G.reveal.t0) / 900) : 0;
+    if (EXTRA.dark && G.state !== 'menu' && G.ball && lift < 1) {
+      drawDark(s, t, lift);
       ctx.setTransform(s, 0, 0, s, cv.width / 2 - G.cam.x * s, cv.height / 2 - G.cam.y * s); darkEyes(t); drawAim(); ctx.setTransform(1, 0, 0, 1, 0, 0);
     }
     drawWaiting(t);
@@ -9534,16 +9716,21 @@ var QRDEC = (function () {
   }
   function pkW(p) { if (!G.pw) G.pw = []; return G.pw[p] || (G.pw[p] = { l: 0, g: 0, m: 0, r: 0, zl: 1, gl: 1, ml: 1 }); }
   /* secret codes unlock Extras the host can switch on for everyone. NO-G: zero gravity on every course, as if it were a space level. */
-  var EXTRA = { nog: false, wilf: false, dark: false, pref: { nog: false, wilf: false, dark: false }, unlocked: {} };
-  var EXTRA_CODES = { 'NO-G': { key: 'nog', name: 'Zero Gravity', note: 'Every course plays like a space level.' }, 'WILFRED': { key: 'wilf', name: 'Wilfred', note: 'Every cat wears a little Wilfred sticker.' }, 'DARK': { key: 'dark', name: 'Dark', note: 'The course goes dark except for a circle of light around the ball.' } };
-  var EXTRA_NAME = { nog: 'Zero Gravity', wilf: 'Wilfred', dark: 'Dark' };
+  var EXTRA = { nog: false, wilf: false, dark: false, nom: false, sup: false, stm: false, ufo: false, pref: {}, unlocked: {} };
+  var EXTRA_KEYS = ['nog', 'wilf', 'dark', 'nom', 'sup', 'stm', 'ufo'];
+  var EXTRA_CODES = { 'NO-G': { key: 'nog', name: 'Zero Gravity', note: 'Every course plays like a space level.' }, 'WILFRED': { key: 'wilf', name: 'Wilfred', note: 'Every cat wears a little Wilfred sticker.' }, 'DARK': { key: 'dark', name: 'Dark', note: 'The course goes dark except for a circle of light around the ball.' }, 'NOM': { key: 'nom', name: 'Feeding Frenzy', note: 'Every animal hunts balls. Three balls and it bursts. No pork chops.' }, 'SUPER': { key: 'sup', name: 'Supercharged', note: 'Every shot flies like a rocket. Walls stay standing.' }, 'STORM': { key: 'stm', name: 'Storm Season', note: 'Storms and tornados all the time. Puddles only slow you down.' }, 'UFO': { key: 'ufo', name: 'Invasion', note: 'Every animal is a UFO. Get close and it takes you. No UFO pickup.' } };
+  var EXTRA_NAME = { nog: 'Zero Gravity', wilf: 'Wilfred', dark: 'Dark', nom: 'Feeding Frenzy', sup: 'Supercharged', stm: 'Storm Season', ufo: 'Invasion' };
   try {
     EXTRA.unlocked = JSON.parse(localStorage.getItem('hin_unlocked') || '{}') || {};
     var exOn = JSON.parse(localStorage.getItem('hin_on') || 'null') || { nog: localStorage.getItem('hin_nog') === '1' };
-    EXTRA.pref.nog = EXTRA.nog = !!exOn.nog && !!EXTRA.unlocked['NO-G']; EXTRA.pref.wilf = EXTRA.wilf = !!exOn.wilf && !!EXTRA.unlocked['WILFRED']; EXTRA.pref.dark = EXTRA.dark = !!exOn.dark && !!EXTRA.unlocked['DARK'];
+    Object.keys(EXTRA_CODES).forEach(function (c) { var k = EXTRA_CODES[c].key; EXTRA.pref[k] = EXTRA[k] = !!exOn[k] && !!EXTRA.unlocked[c]; });
   } catch (e) {}
   function extraSave() { try { localStorage.setItem('hin_unlocked', JSON.stringify(EXTRA.unlocked)); localStorage.setItem('hin_on', JSON.stringify(EXTRA.pref)); } catch (e) {} }
-  function extraBits() { return (EXTRA.nog ? 1 : 0) | (EXTRA.wilf ? 2 : 0) + (EXTRA.dark ? 4 : 0); }
+  function extraBits() { var n = 0, i; for (i = 0; i < EXTRA_KEYS.length; i++) if (EXTRA[EXTRA_KEYS[i]]) n |= 1 << i; return n; }
+  function extraSet(n) { var i; for (i = 0; i < EXTRA_KEYS.length; i++) EXTRA[EXTRA_KEYS[i]] = !!(n & (1 << i)); }
+  function hungryOn() { return (!!G.hungry || EXTRA.nom) && !EXTRA.ufo; }
+  function pkOff(ty) { return (EXTRA.nom && ty === 'pork' && !spc()) ||   /* in space the same pickup is the alien egg, which stays */
+     (EXTRA.ufo && ty === 'ufo'); }
   var WILF_IMG = null;
   function wilfImg() { if (!WILF_IMG) { WILF_IMG = new Image(); WILF_IMG.src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAAAAB4CAYAAAAdUXtXAAB9DUlEQVR42uz9d5hlV33nC3/WWjudXLmqu6qj1K1uBYQkEAIRbMBB47HB+AqcsMeBMZ6593FmjP0YScb2vNj3OmCPufA6gmFswPbADE6YIBAgUM7qVudcXV3xxB3WWu8fa+1dJRlhMOC5877v8VNGKp06ders316/9A2Cr89DWGtFGIamKIryexKIAfvM5wLD8l+UUhRFIW6//Xbx+OOPC4Arr7zS3nHHHXbLzwoppTXGANzwpje9aUYpVQwGg+DP//zPTy8uLj669RdYa0X5c0IIbr31VgHwgQ98wAKG/7mP6rMyxmDt5scjpaQoCimEMF/t6wNs/R1bf88zH7fddpu84447vqzfKb4eH0YQBEZrDcANN9xw47/9t//2pmuvvfYFCwsLO4FCCCGMMSilbJZl8sknn7zv4YcffuAP/uAP7u31euvAuWe+sJQSrbV87WtfKz74wQ9qa239d37nd974yle+8qcXFhamhRCFtVatra0tfuELX/iLw4cPn1xaWuK3f/u3Pw488Wxv2ForhBB8kcD+VwmeLTeCBHb6/7WAApaBVSHEl7zgX+x1b7vtNnH77bdbpVT5+uVjJ6Be+cpXXveSl7xkp5RSAwRBwMWLF8Vv/dZv/T1wyH8u9l8tgG677Tb51re+1fg323jjG9/4qle+8pWvuvnmm18xNzc3+c/9/Gg04uzZs5dOnTq1+vnPf/5Tf/d3f/f3hw8f3qjVakGapoOzZ88+WH6YL33pS5PXve51v/3GN77xx/zF/2KBAcCjjz568u677/5Ur9fTJ06c+Ojb3/72Q3v37p0DOHbs2GngYSklxhjxrxxEZfDE3/7t3/493/Zt3/Yd119//fOTJAmMMVZKqZaXl0//8R//8a+/+93vfv+XeUGFtVYopcyWoJn9/u///hded911L5+bm5s7ePDg86WUtdnZ2am5uTllraUMUCEEjzzyyKE3v/nNv/SRj3zkA19uEH1Ngsf/Y/2Hf/iHv/vzn//8J3q9nrGbD6211tbaL/W19fn23Llz9ujRo8WxY8fMyZMnh/fcc889v//7v/8bu3btugl48dGjRwfWWlMUhc6yzJw5c8akaWq01uYZr1s9ut1udujQoeVjx47pY8eOmccff3zxXe961y8Aylorb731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'; } return WILF_IMG; }
   function spc() { return !!(G.L && G.L.bio && G.L.bio.id === 'space'); }
@@ -9566,7 +9753,7 @@ var QRDEC = (function () {
     if (Math.random() > 0.55 || L.pk.length >= 5) return;
     for (i = 0; i < G.obs.length; i++) if (isAnimal(G.obs[i])) an++;
     list = PK_KEYS.filter(function (k) { if (k === 'hole') return G.idx + 1 < G.rounds && L.bio.id !== 'space'; if (k === 'pork') return an >= 2 || L.bio.id === 'space'; if (k === 'mow') return L.bio.id === 'space' || hasLong(L); if (k === 'ghost') return L.bio.id !== 'space'; if (k === 'meteor') return L.bio.id === 'space'; if (k === 'fish') return L.bio.id === 'space' || G.obs.some(function (q) { return q.kind === 'cat'; }); return true; });
-    ty = pkPick(list, Math.random);
+    ty = pkPick(list.filter(function (k) { return !pkOff(k); }), Math.random);
     pkAdd(o.x, o.y, ty, ++L.pkN, true);
   }
   /* a computer player never sees the prompt: it decides for itself whether to use a pickup or leave it lying there */
@@ -9667,22 +9854,55 @@ var QRDEC = (function () {
     else if (ty === 'fish' || ty === 'phones' || ty === 'meteor') { var fc = ty === 'fish' ? '120,200,255' : ty === 'phones' ? '255,120,220' : '255,170,80'; burst(gb.x, gb.y, ty === 'fish' ? '#9fd8ff' : ty === 'phones' ? '#ff8fe0' : '#ffb347', 18, 130, 0.8); HZFX.push({ k: 'ring', x: gb.x, y: gb.y, t: 0, life: 0.8, col: fc }); HZFX.push({ k: 'ring', x: gb.x, y: gb.y, t: -0.15, life: 0.8, col: fc }); sfx.pick(); }
     else if (ty === 'ghost') cineStart('ghost', 1.6, 2.2, function () { return gb; }, [{ t: 0.3, fn: function () { var bb = gb; burst(bb.x, bb.y, '#e8f0ff', 16, 90, 1.0); HZFX.push({ k: 'ring', x: bb.x, y: bb.y, t: 0, life: 0.8, col: '220,235,255' }); } }]);
   }
-  function ufoLines(ab) { return ['Beep! A lost ball.', 'Shall we help it?'].concat(ab ? ['Or study it...', 'Abduct it! Yes!'] : ['It looks lost. Yes!', 'To the flag!']); }
-  /* a UFO sent for a waiting ball (not the shooter's): the host runs the whole thing and tells everyone else */
-  function oppUfo(ob) {
-    var L = G.L, spot = null, n, a, x, y, ab = Math.random() < 0.35, TL = 0.95, lines = ufoLines(ab), H = 1.0 + TL * lines.length, M = MP.M;
-    for (n = 0; n < 60 && !spot; n++) {
-      a = Math.random() * 6.2832; x = L.hole.x + Math.cos(a) * (50 + Math.random() * 50); y = L.hole.y + Math.sin(a) * (50 + Math.random() * 50);
+  /* the aliens never talk the same way twice, and nothing before the last line gives the decision away */
+  var UFO_OPEN = ['Beep! A lost ball.', 'Ooh. What is this?', 'Captain, a round thing!', 'Bzzt. Specimen spotted.', 'Is that... a golf ball?', 'Look! A tiny white moon.'];
+  var UFO_MID = ['Shall we keep it?', 'It looks lonely.', 'The probe is warm...', 'My larvae would love it.', 'Check the rule book.', 'Let us take a vote.', 'It has dimples. Curious.'];
+  var UFO_END = {
+    flag: [['Nah. It looks lost.', 'To the flag!'], ['Probe it? ...Kidding.', 'Off to the hole!'], ['Vote says: be nice.', 'Beam it closer!'], ['Rules say help.', 'Ugh. Fine. The flag.'], ['Abduct it! ...no, too small.', 'Help it instead.']],
+    move: [['Put it somewhere fun.', 'Wheee!'], ['Nah. Too dimply.', 'Drop it over there.'], ['Let us hide it.', 'Hee hee. Here.'], ['Vote says: relocate.', 'Beaming it away!'], ['Abduct it! ...no room.', 'Dump it over yonder.']],
+    take: [['Nah. Too precious.', 'It is ours now!'], ['Help it? ...Kidding.', 'Abduct it!'], ['Vote says: science!', 'Engage the beam!'], ['Rules say help...', 'We ignore rules.'], ['To the flag! ...psych.', 'To the lab!']]
+  };
+  var UFO_TL = 1.9;   /* seconds each line of alien talk stays up */
+  function ufoVar() { return Math.floor(Math.random() * 1000000); }
+  function ufoLines(ab, v, move) {
+    v = Math.abs(v | 0); var set = UFO_END[ab ? 'take' : (move ? 'move' : 'flag')];
+    return [UFO_OPEN[v % UFO_OPEN.length], UFO_MID[Math.floor(v / 7) % UFO_MID.length]].concat(set[Math.floor(v / 53) % set.length]);
+  }
+  /* somewhere safe to set a ball down: beside the flag when helping, otherwise well away from where it was */
+  function ufoSpot(fx, fy, move) {
+    var L = G.L, V = L.view, n, a, x, y;
+    for (n = 0; n < 90; n++) {
+      if (move) { x = V.x0 + Math.random() * (V.x1 - V.x0); y = V.y0 + Math.random() * (V.y1 - V.y0); if (Math.hypot(x - fx, y - fy) < (n < 60 ? 220 : 90) || Math.hypot(x - L.hole.x, y - L.hole.y) < 90) continue; }
+      else { a = Math.random() * 6.2832; x = L.hole.x + Math.cos(a) * (50 + Math.random() * 50); y = L.hole.y + Math.sin(a) * (50 + Math.random() * 50); }
       if (x < 8 || y < 8 || x > L.W - 8 || y > L.H - 8) continue;
       if (distToSolid(L, x, y, R + 6) < R + 6 || hazardNear(L, x, y, R + 8) || puddleAt(L, x, y, 1)) continue;
       if (L.zones.some(function (z) { return Math.hypot(x - (z.x + z.w / 2), y - (z.y + z.h / 2)) < z.w / 2 + R; })) continue;
-      spot = { x: x, y: y };
+      return { x: x, y: y };
     }
-    if (!spot) spot = { x: ob.x, y: ob.y };
+    return { x: fx, y: fy };
+  }
+  /* the shooter's ball is taken: the aliens arrive, have a chat, then either help it or abduct it */
+  function ufoGrab(move, o) {
+    var L = G.L, b = G.ball, ab = Math.random() < 0.35, TL = UFO_TL, v = ufoVar(), lines = ufoLines(ab, v, move), H = 1.0 + TL * lines.length, spot;
+    G.aim = null; if (G.stickBy) { G.stickBy = null; G.stickT = 0; }
+        if (ab) {
+      coinSteal(MP.on ? MP.me : 0, 2, true, 'ufo'); startAir('abduct', b.x, b.y - 40, 1.3, { arc: 0, kill: (MP.on ? 'Abducted by aliens! You miss your next go.' : 'Abducted by aliens! That costs you a go.'), fx: 'abduct' }); G.air.hold = H;
+      G.ufo = { t: 0, dur: H + 1.4, lines: lines, tl: TL, ab: true, px: b.x, py: b.y }; G.missGo = true;
+    } else { spot = ufoSpot(b.x, b.y, move); startAir('ufo', spot.x, spot.y, 1.9, { arc: 0.7 }); G.air.hold = H; G.ufo = { t: 0, dur: H + 1.9 + 1.0, lines: lines, tl: TL, ab: false, px: b.x, py: b.y }; }
+    var park = o && !ab ? ufoPark(o, spot.x, spot.y) : null;
+    ufoOwn(o, park);
+    if (MP.on) mpSend({ t: 'hz', k: 'ufo', p: -1, ab: ab ? 1 : 0, v: v, m: move ? 1 : 0, i: o ? G.obs.indexOf(o) : -1, pk: park ? [r1(park.x), r1(park.y)] : 0 });
+  }
+  /* a UFO sent for a waiting ball (not the shooter's): the host runs the whole thing and tells everyone else */
+  function oppUfo(ob, move, o) {
+    var spot = null, ab = Math.random() < 0.35, TL = UFO_TL, v = ufoVar(), lines = ufoLines(ab, v, move), H = 1.0 + TL * lines.length, M = MP.M;
+    if (!ab) spot = ufoSpot(ob.x, ob.y, move);
     if (ab) { oppFly(ob, ob.x, ob.y - 40, 1.3, pname(ob.idx) + ' was abducted by aliens and misses their next go. Back to the start.', { hold: H, arc: 0 }); if (M) (M.skip || (M.skip = []))[ob.idx] = true; coinSteal(ob.idx, 2, false, 'ufo'); }
     else oppFly(ob, spot.x, spot.y, 1.9, null, { hold: H, arc: 0.7 });
     G.ufo = { t: 0, dur: ab ? H + 1.4 : H + 2.9, lines: lines, tl: TL, ab: ab, px: ob.x, py: ob.y, p: ob };
-    if (MP.on) mpSend({ t: 'hz', k: 'ufo', p: ob.idx, ab: ab ? 1 : 0 });
+    var park = o && !ab ? ufoPark(o, spot.x, spot.y) : null;
+    ufoOwn(o, park);
+    if (MP.on) mpSend({ t: 'hz', k: 'ufo', p: ob.idx, ab: ab ? 1 : 0, v: v, m: move ? 1 : 0, i: o ? G.obs.indexOf(o) : -1, pk: park ? [r1(park.x), r1(park.y)] : 0 });
     return true;
   }
   /* the fish: the nearest cat close to the ball runs over, picks it up and carries it to the hole */
@@ -9731,29 +9951,14 @@ var QRDEC = (function () {
       if (!watching()) metSchedule();
       pkToast(local, p, 'Meteor strike! Look out below: 3 to 5 meteors are about to crash into the course.', 'called down a meteor strike!');
     }
+    else if (pkOff(ty) || (ty === 'mow' && EXTRA.sup && spc())) { pkToast(local, p, 'Nothing happens: the ' + (ty === 'ufo' ? 'UFOs are already here.' : (ty === 'pork' ? 'animals are already starving.' : 'ball is already supercharged.')), 'found a dud.'); }
     else if (ty === 'phones') { w.r = 3; if (local && G.state === 'roll') G.rave = true; pkToast(local, p, 'Headphones! Animals will not hurt you and they dance to your music for 3 turns.', 'put on headphones and started a disco!'); }
     else if (ty === 'ghost') { var glv = w.g > 0 ? Math.min(8, (w.gl || 1) * 2) : 1; w.gl = glv; w.g = 2 * glv; if (local && G.state === 'roll') G.ghost = true; pkToast(local, p, glv > 1 ? 'Ghost x' + glv + '! ' + w.g + ' shots ignore grass, wind, storms and tornados.' : 'Ghost! Your next 2 shots pass through animals and ignore every hazard.', 'turned into a ghost!'); }
     else if (ty === 'mow') { var mlv = w.m > 0 ? Math.min(8, (w.ml || 1) * 2) : 1; w.ml = mlv; w.m = (spc() ? 1 : 3) * mlv; if (local && G.state === 'roll') { G.mow = true; if (spc()) G.rkT = 16; } pkToast(local, p, spc() ? (mlv > 1 ? 'Rocket x' + mlv + '! ' + w.m + ' shots' : 'Rocket! Your next shot') + (mlv > 1 ? ' burn' : ' burns') + ' with constant thrust until the fuel runs out, obliterating anything they hit.' : (mlv > 1 ? 'Lawnmower x' + mlv + '! ' + w.m + ' shots' : 'Lawnmower! Your next 3 shots') + ' mow through tall grass.', spc() ? 'strapped on a rocket!' : 'grabbed a lawnmower!'); }
     else if (ty === 'ufo') {
       pkToast(local, p, 'A UFO beams you up!', 'was beamed up by a UFO!'); sfx.ufo();
       if (local) {
-        spot = null;
-        for (n = 0; n < 60 && !spot; n++) {
-          a = Math.random() * 6.2832; x = L.hole.x + Math.cos(a) * (50 + Math.random() * 50); y = L.hole.y + Math.sin(a) * (50 + Math.random() * 50);
-          if (x < 8 || y < 8 || x > L.W - 8 || y > L.H - 8) continue;
-          if (distToSolid(L, x, y, R + 6) < R + 6 || hazardNear(L, x, y, R + 8) || puddleAt(L, x, y, 1)) continue;
-          if (L.zones.some(function (z) { return Math.hypot(x - (z.x + z.w / 2), y - (z.y + z.h / 2)) < z.w / 2 + R; })) continue;
-          if (!clearLine(b.x, b.y, x, y) && n < 30) { }
-          spot = { x: x, y: y };
-        }
-        if (!spot) spot = { x: b.x, y: b.y };
-        /* the aliens arrive, have a chat, then either help the ball to the flag or abduct it */
-        var ab = Math.random() < 0.35, TL = 0.95, lines = ufoLines(ab), H = 1.0 + TL * lines.length;
-        if (MP.on) mpSend({ t: 'hz', k: 'ufo', p: -1, ab: ab ? 1 : 0 });
-        if (ab) {
-          coinSteal(MP.on ? MP.me : 0, 2, true, 'ufo'); startAir('abduct', b.x, b.y - 40, 1.3, { arc: 0, kill: (MP.on ? 'Abducted by aliens! You miss your next go.' : 'Abducted by aliens! That costs you a go.'), fx: 'abduct' }); G.air.hold = H;
-          G.ufo = { t: 0, dur: H + 1.4, lines: lines, tl: TL, ab: true, px: b.x, py: b.y }; G.missGo = true;
-        } else { startAir('ufo', spot.x, spot.y, 1.9, { arc: 0.7 }); G.air.hold = H; G.ufo = { t: 0, dur: H + 1.9 + 1.0, lines: lines, tl: TL, ab: false, px: b.x, py: b.y }; }
+        ufoGrab(false);
       } else {
         var ob = (MP.on && MP.host && !MP.lbs && p !== MP.turn) ? oppBalls().filter(function (q) { return q.idx === p; })[0] : null;
         if (ob) oppUfo(ob); else if (!G.ufo) G.ufo = { t: 0, dur: 2.9 };
@@ -10168,7 +10373,18 @@ var QRDEC = (function () {
     if (rs.length) for (i = 0; i < G.obs.length; i++) { o = G.obs[i]; if (!isAnimal(o) || o.fly || o.kind === 'bat') continue; for (d = 0; d < rs.length; d++) if (Math.hypot(rs[d].x - o.x, rs[d].y - o.y) < 260) { o.dance = G.time + 0.4; if (!o.fvx && !o.fvy) { o.pause = 0.3; o.vx = 0; o.vy = 0; } break; } }
     if (G.state === 'aim' || G.state === 'place') { if (!watching()) { G.zap = G.mow = G.rave = false; if (G.state === 'place') G.ghost = pkW(poisIdx()).g > 0; } }
     if (!watching()) for (i = G.obs.length - 1; i >= 0; i--) { o = G.obs[i]; if (o.dieAt && G.time >= o.dieAt && !o.fly) { o.dieAt = 0; breakObstacle(o, false, 'run'); } if (o && o.pop && !o.fly) { o.pause = 99; o.vx = 0; o.vy = 0; o.tx = o.x; o.ty = o.y; if (G.time >= o.pop.t0 + o.pop.dur) { var bx = o.x, by = o.y, br = o.r; o.pop = null; animalBlow(bx, by, br); if (MP.on) mpSend({ t: 'hz', k: 'blow', x: r1(bx), y: r1(by), r: r1(br) }); breakObstacle(o, false, 'run'); } } }
-    if (G.ufo) { G.ufo.t += dt; if (G.ufo.gone || G.ufo.t > G.ufo.dur + 6) G.ufo = null; }
+    ufoMorph(); if (G.state === 'aim' || G.state === 'place') G.rkT = 0;
+    if (G.ufo && G.ufo.lines) { var uli = Math.floor((G.ufo.t - 1.0) / G.ufo.tl); if (uli >= 0 && uli < G.ufo.lines.length && uli !== G.ufo.said) { G.ufo.said = uli; sfx.chatter(G.ufo.lines[uli].length, uli % 2); } }
+    if (G.ufo) {
+      G.ufo.t += dt; var uo = G.ufo.o;
+      if (uo) {
+        uo.vx = 0; uo.vy = 0; uo.pause = 1;
+        if (G.ufo.ab ? (G.ufo.gone || G.ufo.t > G.ufo.dur + 1.6) : G.ufo.t >= G.ufo.dur + 1.0) {
+          if (!G.ufo.ab) { setObsPos(uo, G.ufo.pk.x, G.ufo.pk.y); uo.tx = uo.x; uo.ty = uo.y; } else burst(uo.x, uo.y, '#7dffb0', 14, 90, 0.6);
+          uo.ufoCd = G.time + 12; G.ufo = null;
+        } else setObsPos(uo, G.ufo.ox, G.ufo.oy);
+      } else if (G.ufo.gone || G.ufo.t > G.ufo.dur + 6) G.ufo = null;
+    }
     if (G.nuke) {
       G.nuke.t += dt;
       if (!G.nuke.done && G.nuke.t >= 2.4) {
@@ -10226,14 +10442,18 @@ var QRDEC = (function () {
       oppBalls().forEach(function (p) { if (Math.hypot(p.x - b.x, p.y - b.y) < R * 2 + 6) { burst(p.x, p.y, '#ffb347', 16, 190, 0.7); sfx.boom(); oppHome(p, pname(p.idx) + "'s ball was obliterated by a rocket."); } });
     }
     if (G.bh) bhSuck(dt, true);
-    if (G.hungry) pkHungry(dt);
+    ufoCheck();
+    if (hungryOn()) pkHungry(dt);
   }
   /* a hungry animal that catches a ball by touch eats it: it grows, and the last one standing swells up */
   function hungryFed(o) {
     var n = 0, i; growEat(o, R);
+    if (EXTRA.nom) { nomAte(o); return; }
     for (i = 0; i < G.obs.length; i++) if (isAnimal(G.obs[i]) && !G.obs[i].fly) n++;
     if (n === 1) { animalInflate(o); G.hungry = false; }
   }
+  /* feeding frenzy: the third ball is one too many */
+  function nomAte(o) { o.ate = (o.ate | 0) + 1; o.napT = G.time + 4; if (o.ate >= 3 && !o.pop) animalInflate(o); }
   /* an animal that eats grows by twice the size of its meal */
   function growEat(o, pr) {
     var r0 = o.r0 || (o.r0 = o.r), nr = Math.min(r0 * 2.5, o.r + 0.5 * (pr || R));
@@ -10250,25 +10470,50 @@ var QRDEC = (function () {
   sfx.fart = function () {   /* the final burst is a plain pop and explosion */
     noiseBurst(0.12, 2400, 0.8, 0.5, 'sfx'); tone(220, 0.18, 'sine', 0.4, 50); noiseBurst(0.6, 500, 0.7, 0.4, 'sfx', 0.04); tone(70, 0.7, 'sine', 0.3, 28, 0.03);
   };
+  var NOM_SIGHT = 180;
+  /* nothing in sight: prowl off to somewhere else on the map */
+  function nomRoam(o) {
+    var L = G.L, V = L.view, i, x, y, q = null, qs;
+    if (!o.roam || G.time > o.roam.until || Math.hypot(o.roam.x - o.x, o.roam.y - o.y) < o.r + 10) {
+      /* now and then one picks up a scent and heads for the part of the map a ball is in */
+      if (Math.random() < 0.35) { qs = oppBalls().slice(); if (!G.ball.hidden) qs.push(G.ball); q = qs[Math.floor(Math.random() * qs.length)] || null; }
+      for (i = 0; i < 30; i++) { x = q ? q.x + (Math.random() - 0.5) * 260 : V.x0 + Math.random() * (V.x1 - V.x0); y = q ? q.y + (Math.random() - 0.5) * 260 : V.y0 + Math.random() * (V.y1 - V.y0); if (q && i > 14) q = null; if (distToSolid(L, x, y, o.r) >= o.r && Math.hypot(x - o.x, y - o.y) > 200) break; }
+      o.roam = { x: x, y: y, r: 0, roam: 1, until: G.time + 12 };
+    }
+    return o.roam;
+  }
   function pkHungry(dt) {
     var L = G.L, b = G.ball, an = [], i, j, o, t, best, bd, d, sp, a, nx, ny, prey, balls = oppBalls();
-    for (i = 0; i < G.obs.length; i++) if (isAnimal(G.obs[i]) && !G.obs[i].fly) an.push(G.obs[i]);
+    for (i = 0; i < G.obs.length; i++) if (isAnimal(G.obs[i]) && !G.obs[i].fly && !G.obs[i].pop) an.push(G.obs[i]);
+    if (EXTRA.nom && G.time < (G.nomAt || 0)) return;
     if (!an.length) { G.hungry = false; return; }
     G.hunT = 0;
     for (i = 0; i < an.length; i++) {
       o = an[i]; if (G.obs.indexOf(o) < 0) continue;
       best = null; bd = 1e9;
-      for (j = 0; j < an.length; j++) { if (an[j] === o || G.obs.indexOf(an[j]) < 0) continue; d = Math.hypot(an[j].x - o.x, an[j].y - o.y); if (d < bd) { bd = d; best = { x: an[j].x, y: an[j].y, r: an[j].r, an: an[j] }; } }
-      if (!b.hidden && !G.air && !ghostOn() && !raveOn() && (G.state === 'aim' || G.state === 'roll')) { d = Math.hypot(b.x - o.x, b.y - o.y); if (d < 200 && d < bd + 60) { bd = d; best = { x: b.x, y: b.y, r: R, ball: 1 }; } }
-      balls.forEach(function (p) { if (p.rave) return; var dd = Math.hypot(p.x - o.x, p.y - o.y); if (dd < 200 && dd < bd + 60) { bd = dd; best = { x: p.x, y: p.y, r: R, opp: p }; } });
+      if (EXTRA.nom && G.time < (o.napT || 0)) continue;
+      for (j = 0; !EXTRA.nom && j < an.length; j++) { if (an[j] === o || G.obs.indexOf(an[j]) < 0) continue; d = Math.hypot(an[j].x - o.x, an[j].y - o.y); if (d < bd) { bd = d; best = { x: an[j].x, y: an[j].y, r: an[j].r, an: an[j] }; } }
+      if (!b.hidden && !G.air && !ghostOn() && !raveOn() && (G.state === 'aim' || G.state === 'roll')) { d = Math.hypot(b.x - o.x, b.y - o.y); if (d < (EXTRA.nom ? NOM_SIGHT : 200) && d < bd + 60) { bd = d; best = { x: b.x, y: b.y, r: R, ball: 1 }; } }
+      balls.forEach(function (p) { if (p.rave) return; var dd = Math.hypot(p.x - o.x, p.y - o.y); if (dd < (EXTRA.nom ? NOM_SIGHT : 200) && dd < bd + 60) { bd = dd; best = { x: p.x, y: p.y, r: R, opp: p }; } });
+      if (!best && EXTRA.nom) { best = nomRoam(o); bd = Math.hypot(best.x - o.x, best.y - o.y); }
       if (!best) continue;
-      if (bd < o.r + best.r) {
+      if (!best.roam && EXTRA.sup && !best.an) { if (bd < o.r + best.r + 4) { supFling(o, best); continue; } }
+      if (!best.roam && bd < o.r + best.r + (EXTRA.nom ? 4 : 0)) {
+        o.nomBd = null; o.leap = 0;
         if (best.an) { sfx.chomp(); growEat(o, best.an.r); breakObstacle(best.an, false, 'run'); chompFx(o); }
-        else if (best.ball) { if (G.time < (G.eatCool || 0)) continue; G.eatCool = G.time + 1.2; G.eater = o; handle('eaten'); growEat(o, R); if (an.length === 1) { animalInflate(o); G.hungry = false; } }
-        else if (best.opp) { burst(best.x, best.y, '#ffffff', 10, 90, 0.5); sfx.chomp(); losePoint(best.opp.idx, 1); oppHome(best.opp, pname(best.opp.idx) + "'s ball was eaten by a hungry animal."); chompFx(o); growEat(o, R); if (an.length === 1) { animalInflate(o); G.hungry = false; } }
+        else if (best.ball) { if (G.time < (G.eatCool || 0)) continue; G.eatCool = G.time + (EXTRA.nom ? 3 : 1.2); G.eater = o; handle('eaten'); growEat(o, R); if (EXTRA.nom) nomAte(o); else if (an.length === 1) { animalInflate(o); G.hungry = false; } }
+        else if (best.opp) { burst(best.x, best.y, '#ffffff', 10, 90, 0.5); sfx.chomp(); losePoint(best.opp.idx, 1); oppHome(best.opp, pname(best.opp.idx) + "'s ball was eaten by a hungry animal."); chompFx(o); growEat(o, R); if (EXTRA.nom) nomAte(o); else if (an.length === 1) { animalInflate(o); G.hungry = false; } }
         continue;
       }
-      sp = (ANIMALS[o.kind].r > 20 ? 60 : 85) * dt; a = navAngle(o, best.x, best.y);
+      sp = (ANIMALS[o.kind].r > 20 ? 60 : 85) * (EXTRA.nom ? 0.7 : 1) * dt; a = navAngle(o, best.x, best.y);
+      if (EXTRA.nom) {   /* a starving animal that is getting nowhere scrambles straight over whatever is in the way */
+        if (o.nomBd === undefined || o.nomBd === null || bd < o.nomBd - 8 || bd > o.nomBd + 150) { o.nomBd = bd; o.nomT = G.time; }
+        else if (G.time - o.nomT > 4) { o.leap = G.time + 0.8; o.nomT = G.time; }
+        if (G.time < (o.leap || 0) || (o.leap && distToSolid(L, o.x, o.y, o.r * 0.7) < o.r * 0.7)) {
+          a = Math.atan2(best.y - o.y, best.x - o.x); setObsPos(o, o.x + Math.cos(a) * sp, o.y + Math.sin(a) * sp); o.tx = o.x; o.ty = o.y; o.face = a; if (o.kind === 'snake') o.hd = a; o.pause = 0; continue;
+        }
+        o.leap = 0;
+      }
       nx = o.x + Math.cos(a) * sp; ny = o.y + Math.sin(a) * sp;
       if (distToSolid(L, nx, ny, o.r * 0.7) >= o.r * 0.7) { setObsPos(o, nx, ny); o.tx = nx; o.ty = ny; }
       else if (distToSolid(L, o.x + Math.cos(a) * sp, o.y, o.r * 0.7) >= o.r * 0.7) { setObsPos(o, o.x + Math.cos(a) * sp, o.y); o.tx = o.x; o.ty = o.y; }
@@ -10655,11 +10900,13 @@ var QRDEC = (function () {
     if (u && (!ub.hidden || u.ab || u.px !== undefined) && !u.gone) {
       var gx = u.px !== undefined ? u.px : ub.x, gy = u.py !== undefined ? u.py : ub.y;
       var ph = Math.min(1, u.t / 1.0), alt = 46, ux, uy;
-      if (u.t < 1.0) { e = 1 - Math.pow(1 - ph, 3); ux = gx + OX * (1 - e); uy = gy - alt - OY * (1 - e); }
+      var usc = u.o ? Math.max(1, ufoR(u.o) * 1.2 / 26) : 1;
+      if (u.t < 1.0) { e = 1 - Math.pow(1 - ph, 3); if (u.o) { e = ph * ph * (3 - 2 * ph); ux = lerp(u.ox, gx, e); uy = lerp(u.oy, gy - alt, e); } else { ux = gx + OX * (1 - e); uy = gy - alt - OY * (1 - e); } }
       else if (u.t < u.dur) { ux = gx; uy = gy - alt; }
+      else if (u.o && !u.ab) { k = Math.min(1, (u.t - u.dur) / 1.0); e = k * k * (3 - 2 * k); ux = lerp(gx, u.pk.x, e); uy = lerp(gy - alt, u.pk.y, e); }
       else { k = (u.t - u.dur) / 1.4; ux = gx + OX * k * 1.15; uy = gy - alt - OY * k * 1.15; if (cv.width / 2 + (ux - G.cam.x) * G.cam.s > cv.width + 60 || cv.height / 2 + (uy - G.cam.y) * G.cam.s < -60) u.gone = true; }
       if (u.t > 0.5 && u.t < u.dur) { var bm = ctx.createLinearGradient(0, uy, 0, gy + 10); bm.addColorStop(0, 'rgba(120,255,170,0.6)'); bm.addColorStop(1, 'rgba(120,255,170,0.12)'); ctx.fillStyle = bm; ctx.beginPath(); ctx.moveTo(ux - 8, uy + 6); ctx.lineTo(ux + 8, uy + 6); ctx.lineTo(gx + 22, gy + 10); ctx.lineTo(gx - 22, gy + 10); ctx.closePath(); ctx.fill(); }
-      ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.ellipse(ux, gy + 12, 24, 7, 0, 0, 6.2832); ctx.fill();
+      ctx.save(); ctx.translate(ux, uy); ctx.scale(usc, usc); ctx.translate(-ux, -uy);
       ctx.fillStyle = '#9fe8c0'; ctx.beginPath(); ctx.arc(ux, uy - 3, 11, Math.PI, 0); ctx.fill();
       if (u.lines) { /* two little aliens peek out of the dome */
         ctx.strokeStyle = '#1f6a2e'; ctx.lineWidth = 1;
@@ -10667,6 +10914,7 @@ var QRDEC = (function () {
       }
       ctx.fillStyle = '#8d96b8'; ctx.strokeStyle = '#2a3050'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(ux, uy + 2, 26, 8, 0, 0, 6.2832); ctx.fill(); ctx.stroke();
       for (i = -2; i <= 2; i++) { ctx.fillStyle = Math.sin(t * 8 + i) > 0 ? '#ffe27a' : '#7dffb0'; ctx.beginPath(); ctx.arc(ux + i * 8, uy + 3, 1.7, 0, 6.2832); ctx.fill(); }
+      ctx.restore();
       if (u.lines && u.t >= 1.0) {
         var li = Math.floor((u.t - 1.0) / u.tl);
         if (li >= 0 && li < u.lines.length) {
@@ -10731,6 +10979,7 @@ var QRDEC = (function () {
         ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(b.x, b.y, 48, 0, 6.2832); ctx.fill(); ctx.restore();
       }
       if (((isMe && G.mow) || w.m > 0) && spc()) rocketDraw(b, t, w);
+      else if (EXTRA.sup && Math.hypot(b.vx || 0, b.vy || 0) > 250) rocketDraw(b, t, w);
       else if ((isMe && G.mow) || w.m > 0) { ctx.save(); ctx.translate(b.x + 9, b.y + 10); ctx.fillStyle = '#d6402a'; ctx.strokeStyle = '#5a1408'; ctx.lineWidth = 1; ctx.fillRect(-6, -3, 12, 6); ctx.strokeRect(-6, -3, 12, 6); ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(-4, 4, 2, 0, 6.2832); ctx.arc(4, 4, 2, 0, 6.2832); ctx.fill(); ctx.restore(); }
   }
   /* the nuclear blast: white-out flash, fireball, shockwaves and a rising mushroom cloud */
@@ -10755,7 +11004,7 @@ var QRDEC = (function () {
       var hr = o.r * 1.7 + 4; ctx.fillStyle = 'rgba(170,225,255,0.16)'; ctx.strokeStyle = 'rgba(205,240,255,0.75)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(o.x, o.y, hr, 0, 6.2832); ctx.fill(); ctx.stroke();
       ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.arc(o.x, o.y, hr * 0.72, 3.5, 4.6); ctx.stroke();
     }
-    if (G.hungry) {
+    if (hungryOn()) {
       /* a little skull floats above every hunting animal */
       var sk = Math.max(5.5, o.r * 0.55), sx = o.x, sy = o.y - o.r - sk - 5 + Math.sin(t * 3 + o.x * 0.1) * 1.6;
       ctx.save(); ctx.translate(sx, sy);
@@ -10808,6 +11057,16 @@ var QRDEC = (function () {
     tone(f0 * 1.006, 3.4, 'sine', 0.04, f0 * 1.004); tone(f0 * 0.503, 4.0, 'sine', 0.025, f0 * 0.5);
     noiseBurst(0.07, 2600, 1.2, 0.07, 'sfx', 0, 'bandpass'); noiseBurst(0.18, 700, 0.8, 0.05, 'sfx', 0, 'lowpass');
     tone(f0 * 2.02, 0.05, 'square', 0.03, f0 * 2.0);
+  };
+  /* two aliens nattering: a quick run of bending, warbling syllables, longer for longer lines; the second alien has the deeper voice */
+  sfx.chatter = function (len, who) {
+    var n = clamp(Math.round((len || 18) / 3), 4, 9), base = who ? 430 : 690, i, f, at = 0, d;
+    for (i = 0; i < n; i++) {
+      f = base * (0.75 + Math.random() * 0.8); d = 0.06 + Math.random() * 0.08;
+      tone(f, d, 'square', 0.022, f * (0.6 + Math.random() * 1.1), at);
+      tone(f * 2.02, d * 0.8, 'sine', 0.035, f * (1.2 + Math.random() * 1.6), at + 0.012);
+      at += d + 0.015 + (Math.random() < 0.18 ? 0.09 : 0);
+    }
   };
   sfx.ufo = function () { tone(260, 0.9, 'sine', 0.06, 720); tone(520, 0.9, 'triangle', 0.03, 1100, 0.1); };
 
