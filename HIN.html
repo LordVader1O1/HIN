@@ -1533,6 +1533,7 @@ body.artbg .card.mainmenu .mmflag { display: none; }
       L.met = null; }
     G.lastTheme = L.theme + '|' + L.bio.id; G.L = L;
     G.obs = obs;
+    wildUfo(L, obs);
     clearChunks();
     var cx = L.tee.x + L.tee.w / 2, cy = L.tee.y + L.tee.h / 2;
     var sp0 = startPos(0); cx = sp0.x; cy = sp0.y;
@@ -1701,6 +1702,16 @@ body.artbg .card.mainmenu .mmflag { display: none; }
   }
   function ghostOn() { return !!G.ghost || (!watching() && G.state === 'aim' && pkW(poisIdx()).g > 0); }
   function isAnimal(o) { return ANIMALS[o.kind] !== undefined; }
+  var UFO_ODDS = 0.12;   /* how often an ordinary course has a flying saucer among its creatures */
+  /* one creature (never a cat) arrives as a UFO instead; picked from the level seed so every device agrees */
+  function wildUfo(L, obs) {
+    if (EXTRA.ufo) return;
+    var rg = mulberry32((L.seed ^ 0x0f05a0c3) >>> 0), an, o;
+    if (rg() >= UFO_ODDS) return;
+    an = obs.filter(function (q) { return isAnimal(q) && q.kind !== 'cat'; });
+    if (!an.length) return;
+    o = an[Math.floor(rg() * an.length)]; o.kind = 'saucer'; o.fight = null; o.ufoCd = G.time + 3;
+  }
   var UFO_PAD = 24;   /* how far beyond its hull a saucer's beam reaches */
   function ufoMorph() {
     var i, o;
@@ -1712,7 +1723,7 @@ body.artbg .card.mainmenu .mmflag { display: none; }
   }
   function ufoCheck() {
     var b = G.ball, i, o;
-    if (!EXTRA.ufo || watching() || G.ufo || b.hidden || G.air || !(G.state === 'aim' || G.state === 'roll') || G.intro || G.time < (G.ufoCd || 0) || ghostOn() || raveOn()) return;
+    if (watching() || G.ufo || b.hidden || G.air || !(G.state === 'aim' || G.state === 'roll') || G.intro || G.time < (G.ufoCd || 0) || ghostOn() || raveOn()) return;
     for (i = 0; i < G.obs.length; i++) {
       o = G.obs[i]; if (o.kind !== 'saucer' || o.fly || G.time < (o.ufoCd || 0)) continue;
       if (Math.hypot(b.x - o.x, b.y - o.y) < ufoSight(o)) { o.ufoCd = G.time + 12; G.ufoCd = G.time + 10; sfx.ufo(); toast('A UFO has you!', 2); ufoGrab(true, o); return; }
@@ -1722,10 +1733,26 @@ body.artbg .card.mainmenu .mmflag { display: none; }
   /* how close a ball must be to a roaming saucer for it to be picked up */
   function ufoSight(o) { return (clamp(o.r * 1.8, 23, 34) + UFO_PAD) * 1.25; }
   /* the one UFO used by the pickup and by the animals of UFO mode */
-  function ufoCraft(ux, uy, t, crew) {
+  function ufoCraft(ux, uy, t, crew, party) {
     var i;
-    ctx.fillStyle = '#9fe8c0'; ctx.beginPath(); ctx.arc(ux, uy - 3, 11, Math.PI, 0); ctx.fill();
-    if (crew) { /* two little aliens peek out of the dome */
+    if (!party) { ctx.fillStyle = '#9fe8c0'; ctx.beginPath(); ctx.arc(ux, uy - 3, 11, Math.PI, 0); ctx.fill(); }
+    else {   /* the dome swings open on a hinge and the crew stand up with their arms in the air */
+      ctx.save(); ctx.translate(ux - 11, uy - 3); ctx.rotate(-1.95 + Math.sin(t * 6) * 0.06);
+      ctx.fillStyle = 'rgba(159,232,192,0.75)'; ctx.strokeStyle = '#2a3050'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(11, 0, 11, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+      [-6, 6].forEach(function (dx, ai) {
+        var beat = t * 9 + ai * 3.1416, ax = ux + dx + Math.sin(beat) * 1.6, ay = uy - 8 - Math.abs(Math.sin(beat)) * 3, side;
+        ctx.strokeStyle = '#1f6a2e'; ctx.lineCap = 'round';
+        for (side = -1; side <= 1; side += 2) {
+          var hx = ax + side * (5 + Math.sin(beat + side) * 2), hy = ay - 6 - Math.cos(beat + side) * 2.5;
+          ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(ax + side * 2, ay + 2); ctx.quadraticCurveTo(ax + side * 6, ay + 1, hx, hy); ctx.stroke();
+          ctx.fillStyle = '#7be08a'; ctx.beginPath(); ctx.arc(hx, hy, 1.4, 0, 6.2832); ctx.fill();
+        }
+        ctx.lineWidth = 1; ctx.fillStyle = '#58c46a'; ctx.beginPath(); ctx.ellipse(ax, ay + 3, 2.6, 4, 0, 0, 6.2832); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(ax, ay - 2, 4, 3.8, 0, 0, 6.2832); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#10301a'; ctx.beginPath(); ctx.arc(ax - 1.5, ay - 2, 1.1, 0, 6.2832); ctx.arc(ax + 1.5, ay - 2, 1.1, 0, 6.2832); ctx.fill();
+      });
+    }
+    if (crew && !party) { /* two little aliens peek out of the dome */
       ctx.strokeStyle = '#1f6a2e'; ctx.lineWidth = 1;
       [-4.5, 4.5].forEach(function (dx, ai) { var bob = Math.sin(t * 9 + ai * 2) * 0.8; ctx.fillStyle = '#58c46a'; ctx.beginPath(); ctx.ellipse(ux + dx, uy - 4 + bob, 3.2, 4.2, 0, 0, 6.2832); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#10301a'; ctx.beginPath(); ctx.arc(ux + dx - 1, uy - 5 + bob, 0.8, 0, 6.2832); ctx.arc(ux + dx + 1, uy - 5 + bob, 0.8, 0, 6.2832); ctx.fill(); });
     }
@@ -1751,7 +1778,6 @@ body.artbg .card.mainmenu .mmflag { display: none; }
   /* drawn after the whole course, so nothing on the map is ever in front of them */
   function drawSaucers(t) {
     var i, o, r, y;
-    if (!EXTRA.ufo) return;
     drawCrashes(t);
     for (i = 0; i < G.obs.length; i++) {
       o = G.obs[i]; if (o.kind !== 'saucer' || o.fly || (G.ufo && G.ufo.o === o)) continue;   /* a busy one is drawn by its own abduction */
@@ -1759,12 +1785,14 @@ body.artbg .card.mainmenu .mmflag { display: none; }
       ctx.save();
       ctx.fillStyle = 'rgba(125,255,176,0.09)'; ctx.strokeStyle = 'rgba(125,255,176,' + (0.45 + 0.2 * Math.sin(t * 4 + o.seed)) + ')'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 5]); ctx.lineDashOffset = -t * 14;
       ctx.beginPath(); ctx.arc(o.x, o.y, r, 0, 6.2832); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
-      ufoShadow(o.x, o.y); ufoCraft(o.x, y, t, true);
+      ufoShadow(o.x, o.y);
+      if (o.dance > G.time) ufoCraft(o.x, y - Math.abs(Math.sin(t * 9)) * 3, t, true, true); else ufoCraft(o.x, y, t, true);
       ctx.restore();
     }
   }
   /* saucers drift over walls, water and everything else, turning gently and coming back at the edge of the map */
   function ufoFly(o, dt) {
+    if (o.dance > G.time) { o.vx = 0; o.vy = 0; return; }   /* someone close by has headphones on: stop and dance */
     var V = G.L.view, sp = clamp((o.spd || 50) * 0.65, 24, 38), m = 30;
     if (o.pause > 0) o.pause -= dt;
     o.turnT = (o.turnT || 0) - dt;
@@ -1780,15 +1808,15 @@ body.artbg .card.mainmenu .mmflag { display: none; }
     var V = G.L.view, a = o.seed || 0;
     return { x: clamp(x + Math.cos(a) * 110, V.x0 + 30, V.x1 - 30), y: clamp(y + Math.sin(a) * 110, V.y0 + 30, V.y1 - 30) };
   }
-  /* how alien each player's ball has become: 1 antennae, 2 a little alien */
+  /* how alien each player's ball has become. The first abduction leaves no mark; the 2nd gives antennae (level 1), the 3rd a little alien (level 2) */
   function abdWho() { return MP.on ? (MP.lbs ? MP.me : MP.turn) : 0; }
   function abdMark(i, o, secs) {
     if (o) o.leaving = true;
-    if (!EXTRA.ufo) return;
+    if (!EXTRA.ufo && !o) return;   /* outside UFO mode only a real saucer changes you, not the pickup */
     if (!G.abd) G.abd = {};
-    var a = G.abd[i]; G.abd[i] = { n: Math.min(2, (a ? a.n : 0) + 1), at: G.time + secs };
+    var a = G.abd[i]; G.abd[i] = { n: Math.min(3, (a ? a.n : 0) + 1), at: G.time + secs };
   }
-  function abdLevel(i) { var a = EXTRA.ufo && G.abd && G.abd[i]; return !a ? 0 : (G.time >= a.at ? a.n : a.n - 1); }
+  function abdLevel(i) { var a = G.abd && G.abd[i]; return !a ? 0 : Math.max(0, (G.time >= a.at ? a.n : a.n - 1) - 1); }
   function alienBall(x, y, r, lv, col, t) {
     var i, wob = Math.sin(t * 5) * r * 0.12;
     if (!lv) return;
@@ -1821,7 +1849,7 @@ body.artbg .card.mainmenu .mmflag { display: none; }
       x = c.x; y = c.y; found = distToSolid(L, x, y, 8) >= 8;
       for (rr0 = 20; !found && rr0 <= 200; rr0 += 20) for (k = 0; k < 12 && !found; k++) { a = k / 12 * 6.2832; x = c.x + Math.cos(a) * rr0; y = c.y + Math.sin(a) * rr0; found = x > 8 && y > 8 && x < L.W - 8 && y < L.H - 8 && distToSolid(L, x, y, 8) >= 8; }
       n0 = G.aliens ? G.aliens.length : 0; alienSpawn(x, y, 2);
-      for (k = n0; k < G.aliens.length; k++) { G.aliens[k].grace = 1.5; if (distToSolid(L, G.aliens[k].x, G.aliens[k].y, 6) < 6) { G.aliens[k].x = x; G.aliens[k].y = y; } }
+      for (k = n0; k < G.aliens.length; k++) { G.aliens[k].grace = 1.5; G.aliens[k].crew = true; G.aliens[k].side = k % 2 ? 1 : -1; if (distToSolid(L, G.aliens[k].x, G.aliens[k].y, 6) < 6) { G.aliens[k].x = x; G.aliens[k].y = y; } }
     }
   }
   function drawCrashes(t) {
@@ -2683,7 +2711,7 @@ body.artbg .card.mainmenu .mmflag { display: none; }
   function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
 
   /* ---------- overlays ---------- */
-  var VERSION = 'Version 190';
+  var VERSION = 'Version 197';
   function setOverlay(html) {
     overlay.innerHTML = html + '<div class="ver corner">' + VERSION + '</div>';
     overlay.hidden = false;
@@ -8630,7 +8658,7 @@ var QRDEC = (function () {
       if (!d.done && t >= d.t0 + d.warn) {
         d.done = true; HZFX.push({ k: 'bolt', x: d.x, y: d.y, rx: d.rx || 0, ry: d.ry || 0, si: d.si | 0, t: 0, life: 0.5 }); HZFX.push({ k: 'flash', x: 0, y: 0, t: 0, life: 0.25 }); sfx.thunder();
         if (!watching() && !b.hidden && !G.air && (G.state === 'aim' || G.state === 'roll' || G.state === 'place') && !G.ghost && !EXTRA.sup && Math.hypot(b.x - d.x, b.y - d.y) < 28) killBall('Struck by lightning!', 'zap');
-        if (!watching()) { coinStrike(d.x, d.y); G.obs.slice().forEach(function (o) { if (isAnimal(o) && !o.fly && Math.hypot(o.x - d.x, o.y - d.y) < 34 + o.r * 0.5) breakObstacle(o, false, 'cook'); }); }
+        if (!watching()) { alienBlast(d.x, d.y, 34); coinStrike(d.x, d.y); G.obs.slice().forEach(function (o) { if (isAnimal(o) && !o.fly && Math.hypot(o.x - d.x, o.y - d.y) < 34 + o.r * 0.5) breakObstacle(o, false, 'cook'); }); }
       }
       if (t > d.t0 + d.warn + 0.6) hz.strikes.splice(i, 1);
     }
@@ -10229,6 +10257,7 @@ var QRDEC = (function () {
       if (d < PUSH) { sp = (150 + 650 * (1 - (d - KILL) / (PUSH - KILL))) * Math.min(1.4, PS) * FS; vxy(Math.cos(a) * sp, Math.sin(a) * sp); push(); burst(x, y, '#ffd28a', 10, 140, 0.6); }
     }
     if (me) hit(b.x, b.y, function (vx, vy) { b.vx += vx; b.vy += vy; G.aim = null; if (G.state === 'aim') G.state = 'roll'; }, function () { killBall('The ' + what + ' vaporised your ball.'); }, function () { toast('Blown back by the ' + what + '!', 2.2); });
+    if (!watching()) alienBlast(h.x, h.y, KILL);
     if (!watching()) G.obs.slice().forEach(function (o) {   /* creatures near the blast are vaporised or flung away from it */
       var d, a, k, st, nx, ny;
       if (!isAnimal(o) || o.fly) return;
@@ -10675,12 +10704,13 @@ var QRDEC = (function () {
     if (G.zap && spc() && G.state === 'roll' && !b.hidden && !G.air) {   /* neutron star: beams of light lash out from the ball to anything that comes close */
       var nr = 90 + 20 * (G.zapLv || 1), tg = [];
       for (i = 0; i < G.obs.length; i++) { o = G.obs[i]; if (isAnimal(o) && !o.fly) { d = Math.hypot(o.x - b.x, o.y - b.y); if (d < nr + (o.kind === 'cat' ? 20 : 0)) tg.push({ d: d, o: o, x: o.x, y: o.y }); } }
+      (G.aliens || []).forEach(function (al) { var dd = Math.hypot(al.x - b.x, al.y - b.y); if (al.crew && al.lift === undefined && al.t > (al.grace || 0) && dd < nr) tg.push({ d: dd, al: al, x: al.x, y: al.y }); });
       oppBalls().forEach(function (p) { var dd = Math.hypot(p.x - b.x, p.y - b.y); if (!p.air && dd < nr) tg.push({ d: dd, p: p, x: p.x, y: p.y }); });
       tg.sort(function (u, v) { return u.d - v.d; });
       tg.slice(0, 2).forEach(function (q) {
         nbBeam(b.x, b.y, q.x, q.y); if (MP.on) mpSend({ t: 'hz', k: 'nbeam', x: r1(b.x), y: r1(b.y), x2: r1(q.x), y2: r1(q.y) });
         burst(q.x, q.y, '#bcd8ff', 14, 150, 0.6); sfx.zap();
-        if (q.o) breakObstacle(q.o, false, 'zap'); else oppHome(q.p, pname(q.p.idx) + "'s ball was zapped by the neutron star's beam.");
+        if (q.al) { var qi = G.aliens.indexOf(q.al); if (qi >= 0) alienDie(qi); } else if (q.o) breakObstacle(q.o, false, 'zap'); else oppHome(q.p, pname(q.p.idx) + "'s ball was zapped by the neutron star's beam.");
       });
     }
     if (G.mow && spc() && G.state === 'roll' && !b.hidden && !G.air && Math.hypot(b.vx, b.vy) > 25) {
@@ -10999,7 +11029,7 @@ var QRDEC = (function () {
     burst(x, y, '#e8f7d8', 14, 120, 0.7); sfx.pick();
   }
   /* aliens are simulated by whoever is taking the shot; everyone else just follows the positions it sends */
-  function alPack() { var a = [], i, q; if (!G.aliens) return 0; for (i = 0; i < G.aliens.length && i < 16; i++) { q = G.aliens[i]; a.push([r1(q.x), r1(q.y), Math.round(q.f * 100) / 100, r1(q.t)]); } return a; }
+  function alPack() { var a = [], i, q; if (!G.aliens) return 0; for (i = 0; i < G.aliens.length && i < 16; i++) { q = G.aliens[i]; a.push([r1(q.x), r1(q.y), Math.round(q.f * 100) / 100, r1(q.t), (q.crew ? 1 : 0) + (q.dance ? 2 : 0) + (q.side > 0 ? 4 : 0), q.lift === undefined ? -1 : Math.round(q.lift * 100) / 100, q.say >= 0 ? q.say : -1]); } return a; }
   function alApply(arr, hard) {
     var k, a, q;
     if (arr === 0) { if (G.aliens) G.aliens.length = 0; return; }
@@ -11008,6 +11038,9 @@ var QRDEC = (function () {
     for (k = 0; k < arr.length && k < 16; k++) {
       q = arr[k]; if (!Array.isArray(q) || !isFinite(q[0]) || !isFinite(q[1])) continue;
       a = G.aliens[k]; if (!a) { a = { x: +q[0], y: +q[1], t: 0, life: 26, ph: k * 1.7, f: +q[2] || 0 }; G.aliens[k] = a; }
+      a.crew = !!(q[4] & 1); a.dance = !!(q[4] & 2); a.side = q[4] & 4 ? 1 : -1;
+      if (q[5] >= 0) a.lift = +q[5]; else delete a.lift;
+      if (q[6] >= 0) { a.say = q[6] | 0; a.sayT = 1; } else a.say = -1;
       a.tx = +q[0]; a.ty = +q[1]; a.f = +q[2] || 0; a.t = isFinite(q[3]) ? +q[3] : a.t; a.sn = G.time;
       if (hard) { a.x = a.tx; a.y = a.ty; }
     }
@@ -11021,30 +11054,121 @@ var QRDEC = (function () {
       tone(f * 1.51, 0.07, 'triangle', 0.016 * vol, f * (0.8 + Math.random()), i * (excited ? 0.07 : 0.11) + 0.02, 'animal');
     }
   };
+  /* balls that have turned completely into aliens: the crew of a crashed saucer treat them as their own */
+  function alienFriends(balls) {
+    var f = [], b = G.ball, j;
+    if (b && !b.hidden && !b.sunk && !G.air && abdLevel(abdWho()) >= 2) f.push(b);
+    for (j = 0; j < balls.length; j++) if (balls[j] !== b && abdLevel(balls[j].idx) >= 2) f.push(balls[j]);
+    return f;
+  }
+  /* steps from every floor cell to the cell at (x, y), so a friend can walk round walls to reach it */
+  function alienField(x, y) {
+    var L = G.L, i, a = new Uint8Array(L.gw * L.gh);
+    for (i = 0; i < a.length; i++) if (solidCell(L, i % L.gw, (i / L.gw) | 0)) a[i] = 1;
+    return bfsGrid({ w: L.gw, h: L.gh, a: a }, clamp(Math.floor(x / CS), 0, L.gw - 1), clamp(Math.floor(y / CS), 0, L.gh - 1));
+  }
+  function alienVisit(a, friends, dt) {
+    var L = G.L, q = null, bd = 1e9, j, d, tx, ty, wx, wy, ang, sp, nx, ny, gx, gy, k, c, best, ni;
+    for (j = 0; j < friends.length; j++) { d = Math.hypot(friends[j].x - a.x, friends[j].y - a.y); if (d < bd) { bd = d; q = friends[j]; } }
+    tx = q.x + (a.side || 1) * 22; ty = q.y + 2;
+    if (distToSolid(L, tx, ty, 7) < 7) { tx = q.x; ty = q.y + (a.side || 1) * 22; if (distToSolid(L, tx, ty, 7) < 7) { tx = q.x - (a.side || 1) * 22; ty = q.y; if (distToSolid(L, tx, ty, 7) < 7) tx = q.x; } }   /* a wall on its side: stand above or below instead */
+    d = Math.hypot(tx - a.x, ty - a.y); a.see = false;
+    if (d < (a.dance ? 14 : 4)) { a.dance = true; a.f = Math.atan2(q.y - a.y, q.x - a.x); a.cx = undefined; a.ck = 0; return; }
+    a.dance = false; wx = tx; wy = ty;
+    /* if it has hardly got anywhere for a while (no way round), it beams itself across */
+    a.ck = (a.ck || 0) + dt;
+    if (a.cx === undefined) { a.cx = a.x; a.cy = a.y; }
+    if (a.ck > 2.5) {
+      if (Math.hypot(a.x - a.cx, a.y - a.cy) < 45 && d > 30) { burst(a.x, a.y, '#7dff9a', 10, 80, 0.6); a.x = tx; a.y = ty; burst(a.x, a.y, '#7dff9a', 10, 80, 0.6); a.ck = 0; a.cx = a.x; a.cy = a.y; return; }
+      a.ck = 0; a.cx = a.x; a.cy = a.y;
+    }
+    ang = Math.atan2(ty - a.y, tx - a.x); gx = -Math.sin(ang) * 7; gy = Math.cos(ang) * 7;   /* the way has to be clear for its whole width */
+    if (!clearLine(a.x, a.y, tx, ty) || !clearLine(a.x + gx, a.y + gy, tx + gx, ty + gy) || !clearLine(a.x - gx, a.y - gy, tx - gx, ty - gy)) {
+      gx = Math.floor(q.x / CS); gy = Math.floor(q.y / CS); k = gy * L.gw + gx;
+      if (!a.field || a.fieldAt !== k || a.fieldL !== L) { a.field = alienField(q.x, q.y); a.fieldAt = k; a.fieldL = L; }
+      gx = Math.floor(a.x / CS); gy = Math.floor(a.y / CS); best = a.field[gy * L.gw + gx]; if (best < 0) best = 1e9;
+      for (j = 0; j < 4; j++) {
+        nx = gx + DIRS4[j][0]; ny = gy + DIRS4[j][1]; if (nx < 0 || ny < 0 || nx >= L.gw || ny >= L.gh) continue;
+        ni = ny * L.gw + nx; c = a.field[ni]; if (c >= 0 && c < best) { best = c; wx = (nx + 0.5) * CS; wy = (ny + 0.5) * CS; }
+      }
+    }
+    ang = Math.atan2(wy - a.y, wx - a.x); a.f = ang; sp = Math.min(105 * dt, d);
+    nx = a.x + Math.cos(ang) * sp; ny = a.y + Math.sin(ang) * sp;
+    if (distToSolid(L, nx, ny, 6) >= 6) { a.x = nx; a.y = ny; } else if (distToSolid(L, nx, a.y, 6) >= 6) a.x = nx; else if (distToSolid(L, a.x, ny, 6) >= 6) a.y = ny;
+  }
+  /* what they shout while running down a ball that is not one of theirs */
+  var ALIEN_TAUNTS = ['It\u2019s probing time!', 'Looks like ball is back on the menu, boys!', 'You look tasty!', 'Hold still, Earthling!', 'Come to the probe side!', 'Resistance is delicious!'];
+  var LIFT_IN = 1.4, LIFT_BEAM = 1.1, LIFT_OUT = 1.1;   /* the ride home: fly in, beam up, fly away */
+  /* the crew of a crashed saucer can be run over, blasted and zapped */
+  function alienDie(i) {
+    var a = G.aliens[i];
+    burst(a.x, a.y, '#7dff9a', 16, 170, 0.7); burst(a.x, a.y, '#ffffff', 6, 110, 0.5); sfx.splat(); G.aliens.splice(i, 1);
+  }
+  function alienBlast(x, y, r) {
+    var A = G.aliens, i;
+    if (!A) return;
+    for (i = A.length - 1; i >= 0; i--) if (A[i].crew && A[i].lift === undefined && A[i].t > (A[i].grace || 0) && Math.hypot(A[i].x - x, A[i].y - y) < r) alienDie(i);
+  }
+  function alienHazards(dt) {
+    var L = G.L, A = G.aliens, b = G.ball, hz = L.hz, i, j, k, a, lane, it, u, v, u0, d, st, hit, moving = G.state === 'roll' && !b.hidden && !G.air;
+    for (i = A.length - 1; i >= 0; i--) {
+      a = A[i]; if (!a.crew || a.lift !== undefined || a.t <= (a.grace || 0)) continue;
+      hit = false; d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (moving && G.zap && d < 52 * (G.zapLv || 1) + 6) { nbBeam(b.x, b.y, a.x, a.y); if (MP.on) mpSend({ t: 'hz', k: 'nbeam', x: r1(b.x), y: r1(b.y), x2: r1(a.x), y2: r1(a.y) }); sfx.zap(); hit = true; }
+      if (moving && G.mow && d < R + 12) hit = true;   /* run over by the mower, or flattened by the rocket */
+      if (superOn() && !G.air && d < R + 16) hit = true;
+      if (G.bh) {
+        st = Math.hypot(L.hole.x - a.x, L.hole.y - a.y);
+        if (st < HOLE_R + 10) hit = true; else { d = Math.min(st, (70 + 55 * (G.bhT || 0)) * dt); a.x += (L.hole.x - a.x) / st * d; a.y += (L.hole.y - a.y) / st * d; }
+      }
+      for (j = 0; !hit && hz && j < hz.lanes.length; j++) {   /* cars, trains and mine carts */
+        lane = hz.lanes[j];
+        u = lane.horiz ? a.x - lane.x0 : a.y - lane.y0; v = lane.horiz ? a.y - lane.y0 : a.x - lane.x0;
+        if (u < -80 || u > lane.len + 80 || v < -60 || v > lane.w + 60) continue;
+        for (k = 0; k < lane.items.length; k++) { it = lane.items[k]; u0 = laneU0(lane, it, G.time); if (u > u0 - 6 && u < u0 + it.len + 6 && Math.abs(v - it.lat) < it.wid / 2 + 6) { hit = true; break; } }
+      }
+      if (hit) alienDie(i);
+    }
+  }
   function alienUpdate(dt) {
-    var L = G.L, A = G.aliens, b = G.ball, i, j, a, o, best, bd, d, ang, sp, nx, ny, auth = !watching(), balls = oppBalls(), seeing;
+    var L = G.L, A = G.aliens, b = G.ball, i, j, a, o, best, bd, d, ang, sp, nx, ny, auth = !watching(), balls = oppBalls(), seeing, friends;
     if (!A || !A.length) return;
+    if (auth) alienHazards(dt);
+    friends = alienFriends(balls);
     for (i = A.length - 1; i >= 0; i--) {
       a = A[i]; a.t += dt;
+      if (a.sayT > 0) { a.sayT -= dt; if (a.sayT <= 0) a.say = -1; }
+      if (a.say >= 0 && a.said !== a.say) { a.said = a.say; if (Math.hypot(b.x - a.x, b.y - a.y) < 750) sfx.chatter(ALIEN_TAUNTS[a.say % ALIEN_TAUNTS.length].length, i % 2); } else if (!(a.say >= 0)) a.said = -1;
+      if (a.lift !== undefined) {   /* job done: waiting for its ride, then gone */
+        a.lift += dt; a.see = a.dance = false; a.say = -1;
+        if (a.lift >= LIFT_IN + LIFT_BEAM + LIFT_OUT) A.splice(i, 1);
+        continue;
+      }
       a.snd = (a.snd === undefined ? 0.4 + Math.random() * 2 : a.snd) - dt;
       if (a.snd <= 0) {   /* aliens chatter, and squeal when they have spotted something to kill */
-        var d0 = Math.hypot(b.x - a.x, b.y - a.y), sees = auth ? !!a.see : d0 < 300;
+        var d0 = Math.hypot(b.x - a.x, b.y - a.y), sees = auth ? !!a.see : (!a.dance && d0 < 300);
         a.snd = sees ? 0.45 + Math.random() * 0.8 : 2.2 + Math.random() * 3.5;
         if (d0 < 750) sfx.alien(clamp(1.1 - d0 / 750, 0.15, 1), sees);
       }
       if (!auth && a.tx !== undefined && G.time - (a.sn || -9) < 0.8) { a.x += (a.tx - a.x) * Math.min(1, dt * 14); a.y += (a.ty - a.y) * Math.min(1, dt * 14); continue; }
-      if (a.t > a.life) { burst(a.x, a.y, '#7dff9a', 8, 70, 0.5); A.splice(i, 1); continue; }
+      var pals = a.crew ? friends : [];   /* balls this one will never attack */
       best = null; bd = 1e9;
-      if (!b.hidden && !G.air && !ghostOn() && !raveOn() && (G.state === 'aim' || G.state === 'roll')) { d = Math.hypot(b.x - a.x, b.y - a.y); if (d < 300 && clearLine(a.x, a.y, b.x, b.y)) { bd = d; best = { x: b.x, y: b.y, ball: 1 }; } }
-      for (j = 0; j < balls.length; j++) { d = Math.hypot(balls[j].x - a.x, balls[j].y - a.y); if (d < 300 && d < bd && clearLine(a.x, a.y, balls[j].x, balls[j].y)) { bd = d; best = { x: balls[j].x, y: balls[j].y, opp: balls[j] }; } }
+      if (!b.hidden && !G.air && !ghostOn() && !raveOn() && pals.indexOf(b) < 0 && (G.state === 'aim' || G.state === 'roll')) { d = Math.hypot(b.x - a.x, b.y - a.y); if (d < 300 && clearLine(a.x, a.y, b.x, b.y)) { bd = d; best = { x: b.x, y: b.y, ball: 1 }; } }
+      for (j = 0; j < balls.length; j++) { if (pals.indexOf(balls[j]) >= 0) continue; d = Math.hypot(balls[j].x - a.x, balls[j].y - a.y); if (d < 300 && d < bd && clearLine(a.x, a.y, balls[j].x, balls[j].y)) { bd = d; best = { x: balls[j].x, y: balls[j].y, opp: balls[j] }; } }
+      if (!best && pals.length) { alienVisit(a, pals, dt); continue; }   /* no stranger in sight: go and dance with a friend */
+      a.dance = false;
+      if (!a.crew && a.t > a.life) { burst(a.x, a.y, '#7dff9a', 8, 70, 0.5); A.splice(i, 1); continue; }   /* a saucer's crew stays until it has killed or been killed */
       for (j = 0; j < G.obs.length; j++) { o = G.obs[j]; if (!isAnimal(o) || o.fly || o.kind === 'saucer') continue; d = Math.hypot(o.x - a.x, o.y - a.y); if (d < 260 && d < bd && clearLine(a.x, a.y, o.x, o.y)) { bd = d; best = { x: o.x, y: o.y, an: o }; } }
       a.see = !!best;
+      if (best && auth && (best.ball || best.opp) && !(a.say >= 0) && G.time >= (a.sayCd || 0) && !A.some(function (q) { return q.say >= 0; })) { a.say = Math.floor(Math.random() * ALIEN_TAUNTS.length); a.sayT = 2.8; a.sayCd = G.time + 5; }
+      if (!best || best.an) a.say = -1;
       if (best) {
         ang = Math.atan2(best.y - a.y, best.x - a.x); a.f = ang; sp = 105 * dt;
         if (auth && bd < 14 && a.t > (a.grace || 0)) {
           if (best.ball) { burst(b.x, b.y, '#7dff9a', 14, 140, 0.7); killBall('Little aliens got your ball!'); }
           else if (best.opp) { burst(best.x, best.y, '#7dff9a', 14, 140, 0.7); oppHome(best.opp, pname(best.opp.idx) + "'s ball was zapped by aliens."); }
           else if (best.an) { burst(best.an.x, best.an.y, '#7dff9a', 14, 140, 0.7); sfx.zap(); breakObstacle(best.an, false, 'zap'); }
+          if (a.crew) { a.lift = 0; a.say = -1; sfx.ufo(); continue; }   /* job done: a saucer comes to take it home */
         }
       } else { a.f += Math.sin(a.t * 1.3 + a.ph) * dt * 1.4; ang = a.f; sp = 24 * dt; }
       nx = a.x + Math.cos(ang) * sp; ny = a.y + Math.sin(ang) * sp;
@@ -11055,9 +11179,46 @@ var QRDEC = (function () {
     var A = G.aliens, i, a, bob, pa, ex, ey;
     if (!A) return;
     for (i = 0; i < A.length; i++) {
-      a = A[i]; if (!seen(a.x, a.y, 30)) continue;
-      bob = Math.sin(t * 6 + a.ph) * 1.6; pa = a.f;
+      a = A[i]; if (a.lift !== undefined) { alienRide(a, t); continue; }
+      if (!seen(a.x, a.y, 30)) continue;
+      alienBody(a, t);
+    }
+    for (i = 0; i < A.length; i++) if (A[i].say >= 0 && A[i].lift === undefined) alienSay(A[i]);
+  }
+  function alienSay(a) {
+    var tx = ALIEN_TAUNTS[a.say % ALIEN_TAUNTS.length], k = clamp(1 / (G.cam.s || 1), 1, 2), w;
+    ctx.save(); ctx.translate(a.x, a.y - 22); ctx.scale(k, k);
+    ctx.font = '700 12px system-ui,sans-serif'; w = ctx.measureText(tx).width + 18;
+    var V = G.L.view, dx = clamp(a.x, V.x0 + w * k / 2 + 4, Math.max(V.x0 + w * k / 2 + 4, V.x1 - w * k / 2 - 4)) - a.x;   /* keep the words on the map */
+    ctx.fillStyle = 'rgba(255,255,255,0.96)'; ctx.strokeStyle = '#2a3050'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(dx / k - w / 2, -24, w, 22, 8); else ctx.rect(dx / k - w / 2, -24, w, 22); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-5, -2.5); ctx.lineTo(0, 5); ctx.lineTo(5, -2.5); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#1b2236'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(tx, dx / k, -12.5);
+    ctx.restore();
+  }
+  function alienRide(a, t) {
+    var lt = a.lift, y = a.y - 62, ux, uy, e, k = clamp((lt - LIFT_IN) / LIFT_BEAM, 0, 1), bg;
+    if (lt < LIFT_IN) { e = 1 - Math.pow(1 - lt / LIFT_IN, 3); ux = a.x - 420 * (1 - e); uy = y - 150 * (1 - e); }
+    else if (lt < LIFT_IN + LIFT_BEAM) { ux = a.x; uy = y + Math.sin(t * 5) * 2; }
+    else { e = Math.pow(clamp((lt - LIFT_IN - LIFT_BEAM) / LIFT_OUT, 0, 1), 2); ux = a.x + 520 * e; uy = y - 220 * e; }
+    ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.ellipse(ux, uy + 66, 22, 6, 0, 0, 6.2832); ctx.fill();
+    if (lt >= LIFT_IN && lt < LIFT_IN + LIFT_BEAM) {
+      bg = ctx.createLinearGradient(0, uy, 0, a.y + 12); bg.addColorStop(0, 'rgba(160,255,200,0.8)'); bg.addColorStop(1, 'rgba(160,255,200,0.2)');
+      ctx.fillStyle = bg; ctx.beginPath(); ctx.moveTo(ux - 7, uy + 6); ctx.lineTo(ux + 7, uy + 6); ctx.lineTo(a.x + 15, a.y + 12); ctx.lineTo(a.x - 15, a.y + 12); ctx.closePath(); ctx.fill();
+    }
+    if (lt < LIFT_IN + LIFT_BEAM) {   /* the passenger floats up into the beam */
+      ctx.save(); ctx.translate(a.x, a.y - 56 * k); ctx.scale(1 - 0.6 * k, 1 - 0.6 * k); ctx.translate(-a.x, -a.y); alienBody(a, t); ctx.restore();
+    }
+    ufoCraft(ux, uy, t, false);
+  }
+  function alienBody(a, t) {
+    var bob, pa;
+      bob = a.dance ? -Math.abs(Math.sin(t * 9 + a.ph)) * 5 : Math.sin(t * 6 + a.ph) * 1.6; pa = a.f;
       ctx.save(); ctx.translate(a.x, a.y + bob);
+      if (a.dance) {   /* swaying, both arms waving in the air */
+        ctx.rotate(Math.sin(t * 9 + a.ph) * 0.16); ctx.strokeStyle = '#2f7a3d'; ctx.lineWidth = 1.8; ctx.lineCap = 'round';
+        [-1, 1].forEach(function (sd) { var w = Math.sin(t * 9 + a.ph + sd) * 3; ctx.beginPath(); ctx.moveTo(sd * 4, 1); ctx.quadraticCurveTo(sd * 12, 0, sd * 10 + w, -10); ctx.stroke(); ctx.fillStyle = '#7be08a'; ctx.beginPath(); ctx.arc(sd * 10 + w, -10, 1.8, 0, 6.2832); ctx.fill(); });
+      }
       ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(0, 11 - bob, 7, 2.5, 0, 0, 6.2832); ctx.fill();
       ctx.strokeStyle = '#2f7a3d'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(-3, 5); ctx.lineTo(-4, 10 + Math.sin(t * 12 + a.ph) * 1.5); ctx.moveTo(3, 5); ctx.lineTo(4, 10 - Math.sin(t * 12 + a.ph) * 1.5); ctx.moveTo(-3, -11); ctx.lineTo(-6, -17); ctx.moveTo(3, -11); ctx.lineTo(6, -17); ctx.stroke();
       ctx.fillStyle = '#b5ff7a'; ctx.beginPath(); ctx.arc(-6, -17, 1.8, 0, 6.2832); ctx.arc(6, -17, 1.8, 0, 6.2832); ctx.fill();
@@ -11066,7 +11227,6 @@ var QRDEC = (function () {
       ctx.fillStyle = '#10200f'; ctx.beginPath(); ctx.ellipse(-3.6, -4, 2.4, 3.4, -0.4, 0, 6.2832); ctx.ellipse(3.6, -4, 2.4, 3.4, 0.4, 0, 6.2832); ctx.fill();
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(-3.6 + Math.cos(pa) * 0.8, -4.8 + Math.sin(pa) * 0.8, 0.8, 0, 6.2832); ctx.arc(3.6 + Math.cos(pa) * 0.8, -4.8 + Math.sin(pa) * 0.8, 0.8, 0, 6.2832); ctx.fill();
       ctx.restore();
-    }
   }
   function vacPull(dt, owner) {
     var L = G.L, h = L.hole, R0 = 330, i, o, d, f, k, b = G.ball, p, a;
@@ -11348,6 +11508,7 @@ var QRDEC = (function () {
     bear: ['🐻‍❄️', 'Polar bear', 'Eats a moving ball and sends you back to the start. If you hit it, it dies too.'],
     bat: ['🦇', 'Bat', 'Flutters overhead. Harmless.'],
     spider: ['🕷️', 'Spider', 'Spins webs that trap your ball (only a full power shot breaks free). Eats a moving ball, but dies if you hit it.'],
+    saucer: ['🛸', 'UFO', 'Now and then one turns up on a course. Get too close and it carries you off, or even abducts you and you miss a go. Your second abduction gives your ball antennae and the third turns it alien. Hit it to shoot it down and its crew climbs out. Headphones make its crew dance.'],
     cat: ['🐈', 'Cat', 'Spots a nearby ball and bats it around. Two cats may fight and fling your ball. They lose interest after a few hits and then ignore you for a while.'],
     crab: ['🦀', 'Crab', 'Beach only. Pops up from the sand at random spots, sits for a while, then buries itself. A crab that reaches your ball drags it into the sand and you restart.']
   };
